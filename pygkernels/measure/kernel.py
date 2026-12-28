@@ -2,6 +2,7 @@ from abc import ABC
 
 import numpy as np
 from scipy.linalg import expm
+from scipy.special import erf
 
 from pygkernels.measure import scaler
 from . import shortcuts as h
@@ -212,25 +213,33 @@ class HeatPR_H(Kernel):
 class DF_H(Kernel):
     name, _default_scaler = "DF", scaler.Fraction
 
-    def __init__(self, A: np.ndarray, n_iter=30):
+    def __init__(self, A: np.ndarray):
         super().__init__(A)
-        self.n_iter = n_iter
-        self.dfac = self.calc_double_factorial(n_iter)
-
-    @staticmethod
-    def calc_double_factorial(max_k):
-        mem = np.zeros((max_k + 1,))
-        mem[0], mem[1] = 1, 1
-        for i in range(2, max_k + 1):
-            mem[i] = mem[i - 2] * i
-        return mem
+        self.eigenvalues, self.eigenvectors = np.linalg.eigh(self.A)
 
     def get_K(self, t):
-        tA = t * self.A
-        K, tA_k = np.eye(tA.shape[0]), np.eye(tA.shape[0])
-        for i in range(1, self.n_iter):
-            tA_k = tA_k.dot(tA)
-            K += tA_k / self.dfac[i]
+        """
+        H0 = I + tA + (tA)^2 / 2!! + (tA)^3 / 3!! + ... = f(tA), f(x) = exp(x^2 / 2) * (1 + sqrt(pi / 2) * erf(x / sqrt(2)))
+        """
+        x = t * self.eigenvalues
+        with np.errstate(over="ignore", invalid="ignore"):
+            f = np.exp(x**2 / 2) * (1 + np.sqrt(np.pi / 2) * erf(x / np.sqrt(2)))
+            K = (self.eigenvectors * f).dot(self.eigenvectors.T)
+        # all elements have an error of the size of the biggest one, so tiny elements need the series
+        return self._sum_series(t) if np.min(K) < 1e-9 * np.max(K) else K
+
+    def _sum_series(self, t):
+        n, x2 = self.A.shape[0], (t * np.max(np.abs(self.eigenvalues))) ** 2
+        t2A2 = t * t * self.A.dot(self.A)
+        previous, term = np.eye(n), t * self.A
+        K = previous + term
+        k, n_reached, is_new_reached = 1, n, True
+        # terms decrease when k > x^2; K[i, j] is zero until k is the length of the shortest path from i to j
+        while k < 2 * x2 or np.any(term > np.finfo(np.float64).eps * K) or is_new_reached:
+            k += 1
+            previous, term = term, previous.dot(t2A2) / k
+            K += term
+            n_reached, is_new_reached = np.count_nonzero(K), np.count_nonzero(K) > n_reached
         return K
 
 
