@@ -31,7 +31,9 @@ class GraphGenerator:
         while not nx.is_connected(G):
             components = list(nx.connected_components(G))
             print(f"not connected! {len(components)} components")
-            G.add_edge(np.random.choice(list(components[0])), np.random.choice(list(components[1])))
+            u, v = np.random.choice(list(components[0])), np.random.choice(list(components[1]))
+            G.add_edge(u, v)
+            A[u, v] = A[v, u] = 1
         return A, partition
 
     def generate_graphs(self, n_graphs, is_connected=True, verbose=False, n_jobs=1):
