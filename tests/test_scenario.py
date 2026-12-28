@@ -5,8 +5,8 @@ from sklearn.metrics import adjusted_rand_score
 
 from pygkernels.cluster import KKMeans, KWard, SpectralClustering_rubanov
 from pygkernels.data import StochasticBlockModel
-from pygkernels.measure import logComm_H, logKatz_H
-from pygkernels.scenario import ParallelByGraphs
+from pygkernels.measure import SP_D, logComm_H, logKatz_H
+from pygkernels.scenario import ParallelByGraphs, RejectCurve
 
 
 class TestParallelByGraphs(unittest.TestCase):
@@ -41,6 +41,22 @@ class TestParallelByGraphs(unittest.TestCase):
         """logKatz does not exist at the start of the range"""
         gridsearch = ParallelByGraphs(adjusted_rand_score, [0, 0.5], ignore_errors=True)
         self.assertEqual(gridsearch.perform(KKMeans, logKatz_H, self.graphs, 2)[0].tolist(), [0.5])
+
+
+class TestRejectCurve(unittest.TestCase):
+    def test_curve(self):
+        """Pairs are taken from the closest one; x is the part of pairs from different classes, y from the same class"""
+        D = np.array([[0, 1, 3, 5], [1, 0, 2, 6], [3, 2, 0, 4], [5, 6, 4, 0]])
+        x, y = RejectCurve._reject_curve(D, [0, 0, 1, 1], need_shuffle=False)
+        np.testing.assert_allclose(x, [0, 0, 0.25, 0.5, 0.5, 0.75, 1])
+        np.testing.assert_allclose(y, [0, 0.5, 0.5, 0.5, 1, 1, 1])
+
+    def test_perform(self):
+        column = (30, 2, 0.8, 0.1)
+        curves = RejectCurve([column], [SP_D], StochasticBlockModel, {column: {"SP": 0}}).perform(3)
+        self.assertEqual(len(curves[column]["SP"]), 3)
+        for x, y in curves[column]["SP"]:
+            self.assertGreater(np.mean(y), np.mean(x))  # nodes of the same class are closer
 
 
 if __name__ == "__main__":
