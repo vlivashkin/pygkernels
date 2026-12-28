@@ -18,7 +18,8 @@ def estimate_mu(graph, partition):
 
 
 def power_law(values, maxval=200):
-    tau = powerlaw.Fit(values, verbose=False).alpha
+    # powerlaw 2 looks for the exponent below 3 by default
+    tau = powerlaw.Fit(values, verbose=False, parameter_ranges={"alpha": [1, None]}).alpha
     if tau > maxval or np.isnan(tau):
         tau = maxval
     return tau

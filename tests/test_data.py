@@ -63,6 +63,10 @@ class TestLFR(unittest.TestCase):
         self.assertEqual(A_like.shape, A.shape)
         self.assertEqual(len(set(partition_like)), info["k"])
 
+    def test_exponent_is_not_limited(self):
+        (A, partition), _ = Datasets()["news_2cl1_0.1"]
+        self.assertAlmostEqual(LFRGenerator.params_from_adj_matrix(A, partition).tau1, 9.901, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()
