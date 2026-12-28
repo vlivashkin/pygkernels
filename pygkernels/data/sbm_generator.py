@@ -1,4 +1,5 @@
 import numpy as np
+from sklearn.utils import check_random_state
 
 from pygkernels.data.graph_generator import GraphGenerator
 
@@ -55,8 +56,7 @@ class StochasticBlockModel(GraphGenerator):
         return info
 
     def generate_graph(self, seed=None):
-        if seed is not None:
-            np.random.seed(seed)
+        random_state = check_random_state(seed)
 
         partition = []
         for i in range(self.k):
@@ -69,7 +69,7 @@ class StochasticBlockModel(GraphGenerator):
                     p = self.probability_matrix[partition[i]][partition[j]]
                 else:
                     p = self.p_in if partition[i] == partition[j] else self.p_out
-                k = np.random.choice([0, 1], p=[1 - p, p])
+                k = random_state.choice([0, 1], p=[1 - p, p])
                 if k:
                     A[i][j] = 1
                     A[j][i] = 1
