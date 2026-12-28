@@ -9,7 +9,7 @@ Framework for clustering graph nodes using various similarity/dissimilarity meas
 * Adjacency matrix based kernels:
   * **Katz**: Katz kernel (a.k.a. Walk, Von Neumann diffusion kernel)
   * **Comm**: Communicability kernel (a.k.a. Exponential diffusion kernel)
-  * **DF**: Double Factorial similarity
+  * **DFS**: Double Factorial similarity
 * Laplacian based kernels:
   * **For**: Forest kernel (a.k.a. Regularized Laplacian kernel)
   * **Heat**: Heat kernel (a.k.a. Laplacian exponential diffusion kernel)
@@ -17,8 +17,8 @@ Framework for clustering graph nodes using various similarity/dissimilarity meas
   * **Abs**: Absorption kernel
 * Markov matrix based kernels and measures:
   * **PPR**: Personalized PageRank
-  * **ModifPPR**: Modified Personalized PageRank
-  * **HeatPR**: PageRank heat similarity measure
+  * **MPPR**: Modified Personalized PageRank
+  * **HPR**: PageRank heat similarity measure
   * **RSP**: Randomized Shortest Path distance
   * **FE**: Free Energy distance
 * Sigmoid Commute Time:
