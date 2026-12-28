@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.exceptions import ConvergenceWarning
 
 from pygkernels.cluster import _kkmeans_pytorch as _backend
-from pygkernels.cluster.base import KernelEstimator
+from pygkernels.cluster.base import KernelEstimator, normalize_kernel
 
 
 class KMeans_Fouss(KernelEstimator, ABC):
@@ -94,9 +94,7 @@ class KMeans_Fouss(KernelEstimator, ABC):
         :param explicit: return a list with the results of all trials instead of labels of the best one
         :param A: adjacency matrix, needed to choose the best trial if init_measure="modularity"
         """
-        K = np.asarray(K, dtype=np.float64)
-        if not np.all(np.isfinite(K)):
-            raise ValueError("K contains NaN or infinity")
+        K, scale = normalize_kernel(K)
         if A is not None:
             A = np.asarray(A, dtype=np.float32)
         elif self.init_measure == "modularity" and not explicit:
@@ -104,6 +102,8 @@ class KMeans_Fouss(KernelEstimator, ABC):
 
         init_names = self.INIT_NAMES if self.init == "any" else [self.init]
         trials = [self._predict_successful_once(K, i, init, A=A) for init in init_names for i in range(self.n_init)]
+        for trial in trials:
+            trial["inertia"] *= scale
         if explicit:
             return trials
 
