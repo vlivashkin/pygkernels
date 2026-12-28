@@ -159,7 +159,7 @@ class Abs_D(Distance):
 
 
 class logAbs_D(Distance):
-    name, _parent_kernel_class = "Abs", logAbs_H
+    name, _parent_kernel_class = "logAbs", logAbs_H
 
 
 # K KERNELS (kernels derived from distances)
