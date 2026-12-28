@@ -32,6 +32,18 @@ class TestKMeans(unittest.TestCase):
         for x, y in zip(estimator.predict(X @ X.T, explicit=True), estimator.predict(X @ X.T + 1e8, explicit=True)):
             self.assertEqual(x["labels"].tolist(), y["labels"].tolist())
 
+    def test_one_cluster_is_a_failure(self):
+        """All nodes in cluster 0 after the first step looked like convergence"""
+        h = np.array([[1.0, 0, 0, 0], [1.0, 0, 0, 0]])
+        self.assertFalse(backend.predict(np.eye(4), h, 100, None, device="cpu")[3])
+
+    def test_failed_trial_is_not_chosen(self):
+        good, bad = np.array([0, 0, 1, 1]), np.array([0, 0, 0, 0])
+        results = [(bad, 1.0, None, False), (bad, 1.0, None, False), (good, 5.0, None, True)]
+        estimator = KKMeans(2, n_init=2, max_rerun=2, init_measure="inertia", device="cpu")
+        estimator._predict_once = lambda K, init, A=None: results.pop(0)
+        self.assertEqual(estimator.predict(np.eye(4)).tolist(), good.tolist())
+
 
 if __name__ == "__main__":
     unittest.main()

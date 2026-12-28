@@ -63,7 +63,7 @@ def predict(K, h, max_iter: int, A, device):
     n_clusters, n = h.shape
     e = torch.eye(n, dtype=torch.float32).to(device)
 
-    labels, success = torch.zeros((n,), dtype=torch.int64).to(device), True
+    labels, success = torch.full((n,), -1, dtype=torch.int64).to(device), True
     for _ in range(max_iter):
         h_e = h.unsqueeze(1) - e.unsqueeze(0)  # [k, n, n]
         l = torch.einsum("kni,ij,knj->kn", [h_e, K, h_e]).argmin(dim=0)

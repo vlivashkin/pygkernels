@@ -87,8 +87,7 @@ class KMeans_Fouss(KernelEstimator, ABC):
                 # pass
         # case if all reruns were unsuccessful
         print(f"all reruns were unsuccessful")
-        quality = self._choose_measure_to_detect_best_trial(inertia, modularity)
-        return labels, quality, inertia, modularity
+        return labels, -np.inf, inertia, modularity
 
     @abstractmethod
     def _predict_once(self, K: np.array, init: str, A: Optional[np.array] = None):
