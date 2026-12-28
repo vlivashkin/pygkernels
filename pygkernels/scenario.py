@@ -139,7 +139,7 @@ class ParallelByGraphs:
             )
             for param_flat, ari in graph_results.items():
                 raw_param_dict[param_flat].append(ari)
-        elif n_jobs != 1:  # parallel
+        elif n_jobs > 1:  # parallel
             if self.progressbar:
                 graphs = tqdm(graphs, desc=kernel_class.name)
             all_graph_results = Parallel(n_jobs=n_jobs)(
