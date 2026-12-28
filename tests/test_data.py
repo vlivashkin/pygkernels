@@ -1,3 +1,4 @@
+import pickle
 import unittest
 
 import networkx as nx
@@ -26,6 +27,14 @@ class TestConnectedGraph(unittest.TestCase):
         for seed in range(10):
             A, _ = model.generate_connected_graph(seed)
             self.assertTrue(nx.is_connected(nx.from_numpy_array(A)))
+
+
+class TestDatasets(unittest.TestCase):
+    def test_pickle(self):
+        self.assertEqual(pickle.loads(pickle.dumps(Datasets())).karate[1]["n"], 34)
+
+    def test_star_import(self):
+        exec("from pygkernels.data import *", {})
 
 
 if __name__ == "__main__":
