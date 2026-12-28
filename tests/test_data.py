@@ -20,6 +20,12 @@ class TestLFR(unittest.TestCase):
         self.assertAlmostEqual(generator.tau1, 9.901, places=3)
         self.assertEqual(generator.generate_graph(seed=0)[0].shape, A.shape)
 
+    def test_two_communities(self):
+        (A, partition), info = Datasets()["karate"]
+        generator = LFRGenerator.params_from_adj_matrix(A, partition)
+        self.assertAlmostEqual(generator.tau2, 17.980, places=3)
+        self.assertEqual(generator.generate_graph(seed=0)[0].shape, A.shape)
+
 
 class TestConnectedGraph(unittest.TestCase):
     def test_sparse_sbm(self):
