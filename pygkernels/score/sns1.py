@@ -310,4 +310,4 @@ def preddict2list(y):
 
 
 def sns1(y_true, y_pred):
-    return SokalAndSneath1().score(y_true, y_pred.tolist())
+    return SokalAndSneath1().score(np.asarray(y_true).tolist(), y_pred.tolist())
