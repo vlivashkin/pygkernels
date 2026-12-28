@@ -4,7 +4,7 @@ import numpy as np
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Samples, StochasticBlockModel
-from pygkernels.measure import Abs_H, CT_H, FE_D, distances
+from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, logComm_H
 
 
 class TestMeasures(unittest.TestCase):
@@ -25,6 +25,30 @@ class TestMeasures(unittest.TestCase):
             A = (np.diag(weights, 1) + np.diag(weights, -1)).astype(dtype)
             K = CT_H(A).get_K()
             np.testing.assert_allclose(K[0, 0] + K[-1, -1] - K[0, -1] - K[-1, 0], sum(1 / w for w in weights), rtol=1e-4)
+
+    def test_dense_graph(self):
+        """
+        Complete bipartite graph, 40 + 60 nodes: the eigenvalues of A are q, -q, q = sqrt(40 * 60), and zeros.
+        In log(exp(tA)) the parts differ from each other by exp(-tq) = 2e-11 only
+        """
+        sizes, t = np.repeat([40, 60], [40, 60]), 0.5
+        same = sizes[:, None] == sizes
+        g = np.exp(-t * np.sqrt(40 * 60))
+        expected = np.where(same, 2 * g * (sizes * np.eye(100) - 1) + g**2, -(g**2))
+        K = logComm_H((~same).astype(float)).get_K(t)
+        np.testing.assert_allclose(K / g, expected / g, atol=1e-10)
+
+    def test_log_kernels_do_not_jump(self):
+        """The distances are the same with the leading term and without it"""
+        A, _ = StochasticBlockModel(60, 2, p_in=0.3, p_out=0.1).generate_connected_graph(0)
+        for kernel_class in (Comm_H, Heat_H, DF_H):
+            kernel = kernel_class(A)
+            t = next(t for t in np.arange(0.01, 10, 0.01) if kernel._get_small_R(t) is not None)
+            for log in (kernel.get_logK, kernel.get_K) if kernel_class is Heat_H else (kernel.get_logK,):
+                D = h.K_to_D(log(t))
+                kernel.SMALL = 0
+                np.testing.assert_allclose(D, h.K_to_D(log(t)), atol=1e-12)
+                del kernel.SMALL
 
     def test_fe_keeps_numpy_settings(self):
         before = np.geterr()
