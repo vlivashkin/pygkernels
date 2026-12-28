@@ -104,4 +104,6 @@ class Datasets:
         return self._loaded_datasets[name]
 
     def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
         return self[name]
