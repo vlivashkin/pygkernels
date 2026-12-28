@@ -1,8 +1,6 @@
 import logging
 from collections import defaultdict
 from functools import partial
-from itertools import combinations
-from random import shuffle
 
 import numpy as np
 import torch
@@ -206,7 +204,7 @@ def plot_results(ax, toplot, xlim=(0, 1), ylim=(-0.01, 1.01), nolegend=False):
 
 class RejectCurve:
     """
-    High-level class for calculation i.e. reject curves: tpr vs. fpr
+    High-level class for calculation i.e. reject curves: tpr vs. fpr, kept as pairs (fpr, tpr)
     """
 
     def __init__(self, columns: list, distances: list, generator_class, best_params):
@@ -222,24 +220,23 @@ class RejectCurve:
         self._best_params = ddict2dict(self._best_params)
 
     @staticmethod
-    def _reject_curve(K, y_true, need_shuffle):
-        pairs = [
-            (K[a, b], y_true[a] == y_true[b])
-            for a, b in combinations(range(K.shape[0]), 2)
-            if a != b and not np.isnan(K[a, b])
-        ]
+    def _reject_curve(D, y_true, need_shuffle):
+        """
+        :param D: matrix of distances
+        :param need_shuffle: random order of pairs with the same distance, otherwise it is the order of nodes
+        :return: fpr and tpr (x and y of the plot) when pairs of nodes are added one by one from the closest one
+        """
+        a, b = np.triu_indices(len(D), k=1)
+        distances, y_true = D[a, b], np.asarray(y_true)
+        same_class = (y_true[a] == y_true[b])[~np.isnan(distances)]
+        distances = distances[~np.isnan(distances)]
         if need_shuffle:
-            shuffle(pairs)
-        pairs = sorted(pairs, key=lambda x: x[0])
-        tpr, fpr = [0], [0]
-        for _, same_class in pairs:
-            if same_class:
-                increment = 1, 0
-            else:
-                increment = 0, 1
-            tpr.append(tpr[-1] + increment[0])
-            fpr.append(fpr[-1] + increment[1])
-        return np.array(fpr, dtype=float) / fpr[-1], np.array(tpr, dtype=float) / tpr[-1]
+            order = np.random.permutation(len(distances))
+            distances, same_class = distances[order], same_class[order]
+        same_class = same_class[np.argsort(distances, kind="stable")]
+        tpr = np.concatenate([[0], np.cumsum(same_class)])
+        fpr = np.concatenate([[0], np.cumsum(~same_class)])
+        return fpr / fpr[-1], tpr / tpr[-1]
 
     def perform(self, n_graphs, need_shuffle=True):
         results = defaultdict(lambda: defaultdict(lambda: list()))
@@ -252,6 +249,6 @@ class RejectCurve:
                     distance = distance_class(edges)
                     best_param = distance.scaler.scale(param_flat)
                     D = distance.get_D(best_param)
-                    tpr, fpr = self._reject_curve(D, nodes, need_shuffle=need_shuffle)
-                    results[column][distance_class.name].append((tpr, fpr))
+                    fpr, tpr = self._reject_curve(D, nodes, need_shuffle=need_shuffle)
+                    results[column][distance_class.name].append((fpr, tpr))
         return ddict2dict(results)
