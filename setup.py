@@ -1,9 +1,17 @@
-from setuptools import setup
+from setuptools import setup, find_packages
 
 setup(
     name="pygkernels",
     version="0.9.1",
-    packages=["pygkernels"],
+    packages=find_packages(include=["pygkernels", "pygkernels.*"]),
+    package_data={
+        "pygkernels.cluster": ["r/*.r"],
+        "pygkernels.data": [
+            "community-graphs/gml_connected_subgraphs/stat.json",
+            "community-graphs/gml_connected_subgraphs/*.gml",
+            "community-graphs/gml_connected_subgraphs/*/*.gml",
+        ],
+    },
     url="",
     license="MIT",
     author="Vladimir Ivashkin",
