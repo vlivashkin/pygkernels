@@ -138,14 +138,12 @@ class CCT_H(Kernel):
             vol(G) is the volume of the graph (sum of all elements of A)
         K_CCT = HD^{-1/2}M(I - M)^{-1}MD^{-1/2}H
         """
-        size = A.shape[0]
-        I = np.eye(size)
         d = np.sum(A, axis=0).reshape((-1, 1))
-        D05 = np.diag(np.power(d, -0.5)[:, 0])
-        H = np.eye(size) - np.ones((size, size)) / size
+        d05 = np.power(d, -0.5)
         volG = np.sum(A)
-        M = D05.dot(A - d.dot(d.transpose()) / volG).dot(D05)
-        return H.dot(D05).dot(M).dot(np.linalg.pinv(I - M)).dot(M).dot(D05).dot(H)
+        M = d05 * (A - d.dot(d.transpose()) / volG) * d05.transpose()
+        K = d05 * M.dot(np.linalg.pinv(np.eye(A.shape[0]) - M, hermitian=True)).dot(M) * d05.transpose()
+        return -2 * h.D_to_K(K)  # HKH
 
     def get_K(self, alpha=None):
         return self.K_CCT

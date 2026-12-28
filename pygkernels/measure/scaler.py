@@ -2,6 +2,8 @@ from abc import ABC
 
 import numpy as np
 
+from . import shortcuts as h
+
 
 class Scaler(ABC):
     def __init__(self, A: np.ndarray = None):
@@ -23,8 +25,7 @@ class Linear(Scaler):  # no transformation, for SP-CT
 class AlphaToT(Scaler):  # α > 0 -> 0 < t < α^{-1}
     def __init__(self, A: np.ndarray = None):
         super().__init__(A)
-        cfm = np.linalg.eigvals(self.A)
-        self.rho = np.max(np.abs(cfm))
+        self.rho = h.get_spectral_radius(self.A)
 
     def scale(self, alpha):
         return 1 / ((1 / alpha + self.rho + self.eps) + self.eps)
@@ -33,8 +34,7 @@ class AlphaToT(Scaler):  # α > 0 -> 0 < t < α^{-1}
 class Rho(Scaler):  # pWalk, Walk
     def __init__(self, A: np.ndarray = None):
         super().__init__(A)
-        cfm = np.linalg.eigvals(self.A)
-        self.rho = np.max(np.abs(cfm))
+        self.rho = h.get_spectral_radius(self.A)
 
     def scale(self, t):
         return t / (self.rho + self.eps)
