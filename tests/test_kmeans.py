@@ -32,5 +32,26 @@ class TestInertia(unittest.TestCase):
         self.assertAlmostEqual(self._inertia(K, random_labels) / sse(X, random_labels), 1, places=4)
 
 
+class TestKMeansPlusPlus(unittest.TestCase):
+    def _second_centroid_frequencies(self, X, n_trials=20000):
+        """How often every node is chosen as the second centroid, given that node 0 is the first"""
+        counts = np.zeros(len(X))
+        for seed in range(n_trials):
+            np.random.seed(seed)
+            first, second = backend.kmeanspp(X @ X.T, 2, device="cpu").argmax(axis=1)
+            counts[second] += first == 0
+        return counts / counts.sum()
+
+    def test_unchosen_centroids_do_not_count(self):
+        # the last point is at the origin: distances to it have nothing to do with chosen centroids
+        X = np.array([[1.0], [2.0], [3.0], [0.0]])
+        self.assertGreater(self._second_centroid_frequencies(X, 2000)[3], 0)
+
+    def test_probability_is_squared_distance(self):
+        X = np.array([[0.0], [1.0], [2.0], [3.0]])
+        expected = X[:, 0] ** 2 / np.sum(X**2)
+        np.testing.assert_allclose(self._second_centroid_frequencies(X), expected, atol=0.02)
+
+
 if __name__ == "__main__":
     unittest.main()
