@@ -10,7 +10,7 @@ def _hKh(hk, ei, K):
 
 
 def _inertia(h, e, K, labels):
-    h_e = h.gather(0, labels[None]) - e
+    h_e = h[labels] - e
     return torch.einsum("ki,ij,kj->", [h_e, K, h_e])
 
 
