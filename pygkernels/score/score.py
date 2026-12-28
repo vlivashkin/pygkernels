@@ -102,10 +102,11 @@ def modularity(A: np.array, partition):
     """
     Simplified version only for undirected graphs
     """
+    A = A + np.diag(np.diagonal(A))
     n_edges = np.sum(A)
     degrees = np.sum(A, axis=1, keepdims=True)
 
-    Q_items = A + np.diagonal(A) - degrees.dot(degrees.T) / n_edges
+    Q_items = A - degrees.dot(degrees.T) / n_edges
     Q = 0
     for class_name in set(partition):
         mask = np.array(partition) == class_name

@@ -18,10 +18,11 @@ def _modularity(A, labels):
     """
     Simplified version only for undirected graphs
     """
+    A = A + torch.diag(torch.diagonal(A))
     n_edges = torch.sum(A)
     degrees = torch.sum(A, dim=1, keepdim=True)
 
-    Q_items = A + torch.diagonal(A) - degrees.mm(degrees.transpose(1, 0)) / n_edges
+    Q_items = A - degrees.mm(degrees.transpose(1, 0)) / n_edges
     Q = torch.Tensor([0]).to(Q_items.device)
     for class_name in range(torch.max(labels).item() + 1):
         mask = labels == class_name
