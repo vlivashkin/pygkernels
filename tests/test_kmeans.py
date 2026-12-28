@@ -25,9 +25,7 @@ def sse(X, labels):
 class TestInertia(unittest.TestCase):
     @staticmethod
     def _inertia(K, labels):
-        h = np.array([(labels == c) / np.sum(labels == c) for c in range(labels.max() + 1)])
-        K, h, labels = torch.from_numpy(K).float(), torch.from_numpy(h).float(), torch.from_numpy(labels)
-        return backend._inertia(h, torch.eye(len(K)), K, labels).item()
+        return backend._inertia(torch.from_numpy(K).float(), torch.from_numpy(labels)[None], 2).item()
 
     def test_equals_sum_of_squares(self):
         X, K, labels = two_blobs()
@@ -39,12 +37,10 @@ class TestInertia(unittest.TestCase):
 class TestKMeansPlusPlus(unittest.TestCase):
     def _second_centroid_frequencies(self, X, n_trials=20000):
         """How often every node is chosen as the second centroid, given that node 0 is the first"""
-        counts = np.zeros(len(X))
-        random_state = np.random.RandomState(0)
-        for _ in range(n_trials):
-            first, second = backend.kmeanspp(X @ X.T, 2, random_state, device="cpu").argmax(axis=1)
-            counts[second] += first == 0
-        return counts / counts.sum()
+        K = torch.from_numpy(X @ X.T).float()
+        uniform = torch.from_numpy(np.random.RandomState(0).random_sample((n_trials, 1)))
+        second = backend.kmeanspp(K, torch.zeros(n_trials, dtype=torch.long), uniform)[:, 1]
+        return np.bincount(second, minlength=len(X)) / n_trials
 
     def test_unchosen_centroids_do_not_count(self):
         # the last point is at the origin: distances to it have nothing to do with chosen centroids
@@ -84,23 +80,22 @@ class TestFailedRuns(unittest.TestCase):
     class Scripted(KKMeans):
         """Returns prepared results instead of clustering"""
 
-        def _predict_once(self, K, init, random_state, A=None):
-            return self.results.pop(0)
+        def _predict_once(self, K, init, random_states, A=None):
+            return zip(*[self.results.pop(0) for _ in random_states])
 
     def test_failed_trial_is_not_chosen(self):
         good, bad = np.array([0, 0, 1, 1]), np.array([0, 0, 0, 0])
         estimator = self.Scripted(n_clusters=2, n_init=2, max_rerun=2, init_measure="inertia", device="cpu")
-        estimator.results = [(bad, 1.0, None, False), (bad, 1.0, None, False), (good, 5.0, None, True)]
+        estimator.results = [(bad, 1.0, None, False), (good, 5.0, None, True), (bad, 1.0, None, False)]
         self.assertEqual(estimator.predict(np.eye(4)).tolist(), good.tolist())
-        estimator.results = [(bad, 1.0, None, False), (bad, 1.0, None, False), (good, 5.0, None, True)]
+        estimator.results = [(bad, 1.0, None, False), (good, 5.0, None, True), (bad, 1.0, None, False)]
         self.assertEqual([x["success"] for x in estimator.predict(np.eye(4), explicit=True)], [False, True])
 
     def test_one_cluster_is_a_failure(self):
         """All nodes in cluster 0 after the first step looked like convergence"""
-        h = np.array([[1.0, 0, 0, 0], [1.0, 0, 0, 0]])
-        labels, _, _, success = backend.predict(np.eye(4), h, 100, None, device="cpu")
-        self.assertEqual(labels.tolist(), [0, 0, 0, 0])
-        self.assertFalse(success)
+        labels, _, _, success = backend.predict(torch.zeros(4, 4), torch.tensor([[0, 1, -1, -1]]), 2, 100, None)
+        self.assertEqual(labels.tolist(), [[0, 0, 0, 0]])
+        self.assertEqual(success.tolist(), [False])
 
     def test_warning_if_all_trials_failed(self):
         with self.assertWarns(ConvergenceWarning):
