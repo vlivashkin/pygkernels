@@ -28,6 +28,6 @@ setup(
         "scipy>=1.18.1",
         "tqdm>=4.70.2",
         "torch>=2.16.0",
-        "powerlaw>=2.0.0",
+        "powerlaw>=1.5,<2",  # version 2 returns nan for two or three communities
     ],
 )
