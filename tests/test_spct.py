@@ -49,12 +49,11 @@ class TestSPCT(unittest.TestCase):
         D_SP, D_CT = self.get_SP(A), self.get_CT(A)
         self.assertTrue(np.allclose(D_SP, D_CT))
 
-    @unittest.skip
     def test_weighted_graph_SP(self):
-        with np.errstate(divide="ignore", invalid="ignore"):
-            A = np.divide(1.0, Samples.weighted, where=Samples.weighted != 0)
-        true_SP = Samples.weighted_sp
-        self.assertTrue(np.allclose(self.get_SP(A), true_SP))
+        # weights are lengths of edges, SP uses inverse elements of the adjacency matrix as lengths
+        lengths = Samples.weighted
+        A = np.divide(1.0, lengths, out=np.zeros_like(lengths), where=lengths != 0)
+        self.assertTrue(np.allclose(SP_D(A).get_D(-1), Samples.weighted_sp))
 
     # def test_compare_clustering_quality(self):
     #     graphs, info = dataset.news_2cl1
