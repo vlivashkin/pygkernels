@@ -19,6 +19,7 @@ jobs:
         include:
           - python: "3.9"
             resolution: lowest-direct # the oldest versions which setup.py allows
+            openblas: Haswell # OpenBLAS 0.3.20 in numpy 1.23.5 is wrong on new processors with its own choice, Cooperlake
           - python: "3.12"
             resolution: highest
           - python: "3.14"
@@ -26,6 +27,7 @@ jobs:
     name: python ${{ matrix.python }}, ${{ matrix.resolution }}
     env:
       UV_TORCH_BACKEND: cpu
+      OPENBLAS_CORETYPE: ${{ matrix.openblas }}
     steps:
       - uses: actions/checkout@v7
         with:
