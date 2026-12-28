@@ -12,5 +12,5 @@ n_params = 30  # grid search through n_params in [0, 1] space
 graphs, _ = StochasticBlockModel(n, k, p_in=p_in, p_out=p_out).generate_graphs(n_graphs)
 gridsearch = ParallelByGraphs(adjusted_rand_score, n_params, progressbar=True, ignore_errors=True)
 
-params, ari, error = gridsearch.perform(KKMeans, logComm_H, graphs, k, n_jobs=-1, n_gpu=0)
+params, ari, error = gridsearch.perform(KKMeans, logComm_H, graphs, k, n_jobs=4, n_gpu=0)
 best_param = params[np.argmax(ari)]
