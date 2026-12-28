@@ -67,6 +67,11 @@ class TestLFR(unittest.TestCase):
         (A, partition), _ = Datasets()["news_2cl1_0.1"]
         self.assertAlmostEqual(LFRGenerator.params_from_adj_matrix(A, partition).tau1, 9.901, places=3)
 
+    def test_no_self_loops(self):
+        for seed in range(5):
+            A, _ = self.model.generate_graph(seed)
+            self.assertEqual(np.trace(A), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
