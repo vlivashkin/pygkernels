@@ -99,8 +99,9 @@ class LFRGenerator(GraphGenerator):
             self.tau1,
             self.tau2,
             self.mu,
+            # networkx needs exactly one of these two
             average_degree=self.average_degree,
-            min_degree=self.min_degree,
+            min_degree=self.min_degree if self.average_degree is None else None,
             max_degree=self.max_degree,
             min_community=self.min_community,
             max_community=self.max_community,
