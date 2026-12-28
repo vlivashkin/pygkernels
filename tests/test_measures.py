@@ -4,7 +4,7 @@ import numpy as np
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Datasets, StochasticBlockModel
-from pygkernels.measure import Abs_H, CT_H, Katz_H, SCT_H, logAbs_H, logKatz_H
+from pygkernels.measure import Abs_H, CT_H, DF_H, Katz_H, SCT_H, logAbs_H, logDF_H, logKatz_H
 
 
 class TestCommuteTime(unittest.TestCase):
@@ -49,6 +49,35 @@ class TestSmallValues(unittest.TestCase):
     def test_abs_limit(self):
         """There is no inverse at t = 0, the kernel becomes the pseudo-inverse of the Laplacian"""
         np.testing.assert_allclose(Abs_H(self.path).get_K(0), CT_H(self.path).get_K())
+
+
+class TestDoubleFactorial(unittest.TestCase):
+    @staticmethod
+    def _by_definition(A, t, n_terms):
+        """Sum of (tA)^k / k!! with terms computed from the previous ones, so that nothing overflows"""
+        term, previous, K = t * A, np.eye(len(A)), np.eye(len(A)) + t * A
+        for k in range(2, n_terms):
+            term, previous = previous @ A @ A * (t * t / k), term
+            K = K + term
+        return K
+
+    def test_whole_series(self):
+        """The first 30 terms are enough only when t is small"""
+        A, _ = StochasticBlockModel(30, 2, p_in=0.4, p_out=0.1).generate_connected_graph(seed=0)
+        rho = np.linalg.eigvalsh(A)[-1]
+        for x in (0.1, 1, 5, 20):
+            K = DF_H(A).get_K(x / rho)
+            np.testing.assert_allclose(K, self._by_definition(A, x / rho, 2000), rtol=1e-6)
+
+    def test_distant_nodes(self):
+        path = np.diag(np.ones(59), 1) + np.diag(np.ones(59), -1)
+        for t in (0.1, 1, 3):
+            np.testing.assert_allclose(DF_H(path).get_K(t), self._by_definition(path, t, 500), rtol=1e-9)
+            self.assertTrue(np.all(np.isfinite(logDF_H(path).get_K(t))))
+
+    def test_not_connected(self):
+        A = np.kron(np.eye(2), np.ones((3, 3)) - np.eye(3))
+        np.testing.assert_allclose(DF_H(A).get_K(1), self._by_definition(A, 1, 100))
 
 
 if __name__ == "__main__":
