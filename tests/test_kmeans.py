@@ -47,6 +47,11 @@ class TestKMeansPlusPlus(unittest.TestCase):
         X = np.array([[1.0], [2.0], [3.0], [0.0]])
         self.assertGreater(self._second_centroid_frequencies(X, 2000)[3], 0)
 
+    def test_probability_is_squared_distance(self):
+        X = np.array([[0.0], [1.0], [2.0], [3.0]])
+        expected = X[:, 0] ** 2 / np.sum(X**2)
+        np.testing.assert_allclose(self._second_centroid_frequencies(X), expected, atol=0.02)
+
 
 if __name__ == "__main__":
     unittest.main()

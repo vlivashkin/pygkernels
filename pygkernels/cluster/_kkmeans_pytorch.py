@@ -49,11 +49,11 @@ def kmeanspp(K, n_clusters, device):
     h[0, first_centroid] = 1
     for c_idx in range(1, n_clusters):
         h_e = h[:c_idx].unsqueeze(1) - e.unsqueeze(0)  # [c_idx, n, n]
+        # h_e K h_e is already a squared distance; rounding can make it a bit less than zero
         min_distances, _ = torch.min(torch.einsum("kni,ij,knj->kn", [h_e, K, h_e]), dim=0)
-        min_distances.pow_(2)
+        min_distances = min_distances.clamp_min(0).double()
         if torch.sum(min_distances) > 0:
             p = (min_distances / min_distances.sum()).cpu().numpy()
-            assert np.isclose(np.sum(p), 1)
             next_centroid = np.random.choice(range(n), p=p)
         else:  # no way to make all different centroids; let's choose random one just for rerun
             next_centroid = np.random.choice(range(n))
