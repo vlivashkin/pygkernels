@@ -33,6 +33,15 @@ class TestKMeans(unittest.TestCase):
         for x, y in zip(estimator.predict(X @ X.T, explicit=True), estimator.predict(X @ X.T + 1e8, explicit=True)):
             self.assertEqual(x["labels"].tolist(), y["labels"].tolist())
 
+    def test_scale(self):
+        """The labels do not depend on the scale of the kernel, the inertia is proportional to it"""
+        X = np.random.RandomState(0).normal(size=(40, 2)) + np.repeat([[0], [3]], 20, axis=0)
+        estimator = KKMeans(2, init="any", init_measure="inertia", device="cpu")
+        for scale in (1e-100, 1e100):
+            for x, y in zip(estimator.predict(X @ X.T, explicit=True), estimator.predict(X @ X.T * scale, explicit=True)):
+                self.assertEqual(x["labels"].tolist(), y["labels"].tolist())
+                self.assertAlmostEqual(y["inertia"] / x["inertia"] / scale, 1, places=5)
+
     def test_one_cluster_is_a_failure(self):
         """All nodes in cluster 0 after the first step looked like convergence"""
         h = np.array([[1.0, 0, 0, 0], [1.0, 0, 0, 0]])

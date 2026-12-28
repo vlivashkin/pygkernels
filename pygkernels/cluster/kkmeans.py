@@ -96,9 +96,13 @@ class KMeans_Fouss(KernelEstimator, ABC):
     def predict(self, K, explicit=False, A: Optional[np.array] = None):
         if A is not None:
             A = A.astype(np.float32)
+        scale = 1.0
         if np.all(np.isfinite(K)):
             # the same distances; without it float32 loses them if K has a big constant part, as logDF has
             K = K - K.mean(axis=0) - K.mean(axis=1, keepdims=True) + K.mean()
+            if np.any(K):  # float32 holds 1e-45..1e38 only; division by a power of 2 changes no digits
+                scale = 2.0 ** np.floor(np.log2(np.abs(K).max()))
+                K = K / scale
 
         inits, best_labels, best_quality = [], None, np.inf
         init_names = self.INIT_NAMES if self.init == "any" else [self.init]
@@ -106,7 +110,9 @@ class KMeans_Fouss(KernelEstimator, ABC):
             results = [self._predict_successful_once(K, i, init, A=A) for i in range(self.n_init)]
             for labels, quality, inertia, modularity in results:
                 if explicit:
-                    inits.append({"labels": labels, "inertia": inertia, "modularity": modularity, "init": init})
+                    inits.append(
+                        {"labels": labels, "inertia": inertia * scale, "modularity": modularity, "init": init}
+                    )
                 else:
                     if quality > best_quality or best_labels is None:
                         best_quality, best_labels = quality, labels
