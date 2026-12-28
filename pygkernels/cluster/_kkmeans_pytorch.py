@@ -4,6 +4,14 @@ import torch
 from pygkernels.cluster.base import torch_func
 
 
+def _distances(h, K):
+    """
+    [k, n] matrix of (h_k - e_i)^T K (h_k - e_i) = h_k^T K h_k - h_k^T K e_i - e_i^T K h_k + K_ii
+    """
+    hK = h.mm(K)
+    return torch.sum(hK * h, dim=1, keepdim=True) - hK - h.mm(K.t()) + torch.diagonal(K)
+
+
 def _hKh(hk, ei, K):
     hk_ei = hk - ei
     return torch.einsum("i,ij,j->", [hk_ei, K, hk_ei])
@@ -39,14 +47,12 @@ def kmeanspp(K, n_clusters, device):
     assert ~torch.any(torch.isnan(K))
 
     n = K.shape[0]
-    e = torch.eye(n, dtype=torch.float32).to(device)
     h = torch.zeros((n_clusters, n), dtype=torch.float32).to(device)
 
     first_centroid = np.random.randint(n)
     h[0, first_centroid] = 1
     for c_idx in range(1, n_clusters):
-        h_e = h[:c_idx].unsqueeze(1) - e.unsqueeze(0)  # [c_idx, n, n]
-        min_distances, _ = torch.min(torch.einsum("kni,ij,knj->kn", [h_e, K, h_e]), dim=0)
+        min_distances, _ = torch.min(_distances(h[:c_idx], K), dim=0)
         min_distances.clamp_(min=0)  # already squared; negative if K is not positive semidefinite
         if torch.sum(min_distances) > 0:
             p = (min_distances / min_distances.sum()).cpu().numpy()
@@ -65,8 +71,7 @@ def predict(K, h, max_iter: int, A, device):
 
     labels, success = torch.full((n,), -1, dtype=torch.int64).to(device), True
     for _ in range(max_iter):
-        h_e = h.unsqueeze(1) - e.unsqueeze(0)  # [k, n, n]
-        l = torch.einsum("kni,ij,knj->kn", [h_e, K, h_e]).argmin(dim=0)
+        l = _distances(h, K).argmin(dim=0)
         if torch.all(labels == l):  # early stop
             break
         labels = l

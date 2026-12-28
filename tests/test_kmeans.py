@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+import torch
 
 from pygkernels.cluster import _kkmeans_pytorch as backend, KKMeans
 
@@ -43,6 +44,12 @@ class TestKMeans(unittest.TestCase):
         estimator = KKMeans(2, n_init=2, max_rerun=2, init_measure="inertia", device="cpu")
         estimator._predict_once = lambda K, init, A=None: results.pop(0)
         self.assertEqual(estimator.predict(np.eye(4)).tolist(), good.tolist())
+
+    def test_distances(self):
+        h, K = torch.rand(3, 20, dtype=torch.float64), torch.rand(20, 20, dtype=torch.float64)
+        h_e = h[:, None] - torch.eye(20, dtype=torch.float64)[None]
+        expected = torch.einsum("kni,ij,knj->kn", [h_e, K, h_e])
+        np.testing.assert_allclose(backend._distances(h, K), expected)
 
 
 if __name__ == "__main__":
