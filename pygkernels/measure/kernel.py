@@ -55,7 +55,7 @@ class Katz_H(Kernel):
         H0 = (I - tA)^{-1}
         """
         size = self.A.shape[0]
-        return np.linalg.pinv(np.eye(size) - t * self.A)
+        return np.linalg.inv(np.eye(size) - t * self.A)
 
 
 class For_H(Kernel):
@@ -242,4 +242,9 @@ class Abs_H(Kernel):
         self.L = h.get_L(A)
 
     def get_K(self, t):
-        return np.linalg.pinv(t * self.A + self.L)
+        """
+        H0 = (tA + L)^{-1}
+        """
+        if t == 0:
+            return h.get_L_pinv(self.A)
+        return np.linalg.inv(t * self.A + self.L)

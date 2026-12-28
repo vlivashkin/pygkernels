@@ -4,7 +4,7 @@ import numpy as np
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Datasets, StochasticBlockModel
-from pygkernels.measure import CT_H, SCT_H
+from pygkernels.measure import Abs_H, CT_H, Katz_H, SCT_H, logAbs_H, logKatz_H
 
 
 class TestCommuteTime(unittest.TestCase):
@@ -24,6 +24,31 @@ class TestCommuteTime(unittest.TestCase):
         """If the zero eigenvalue is inverted, all values of the kernel are the same"""
         K = SCT_H(Datasets().karate[0][0]).get_K(1)
         self.assertGreater(K.std(), 0.1)
+
+
+class TestSmallValues(unittest.TestCase):
+    """The logarithm needs all elements to be positive, and for distant nodes they are tiny"""
+
+    def setUp(self):
+        self.path = np.diag(np.ones(31), 1) + np.diag(np.ones(31), -1)
+
+    def test_katz(self):
+        for param in (0.1, 0.5, 0.9):
+            kernel = Katz_H(self.path)
+            K = kernel.get_K(kernel.scaler.scale(param))
+            self.assertGreater(K.min(), 0)
+            self.assertTrue(np.all(np.isfinite(logKatz_H(self.path).get_K(kernel.scaler.scale(param)))))
+
+    def test_abs(self):
+        for t in (0.5, 0.9, 1 - 1e-9):
+            K = Abs_H(self.path).get_K(t)
+            np.testing.assert_allclose((np.diag(self.path.sum(axis=0)) - (1 - t) * self.path) @ K, np.eye(32), atol=1e-12)
+            self.assertGreater(K.min(), 0)
+            self.assertTrue(np.all(np.isfinite(logAbs_H(self.path).get_K(t))))
+
+    def test_abs_limit(self):
+        """There is no inverse at t = 0, the kernel becomes the pseudo-inverse of the Laplacian"""
+        np.testing.assert_allclose(Abs_H(self.path).get_K(0), CT_H(self.path).get_K())
 
 
 if __name__ == "__main__":
