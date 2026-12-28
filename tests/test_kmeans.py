@@ -2,8 +2,9 @@ import unittest
 
 import numpy as np
 import torch
+from sklearn.exceptions import ConvergenceWarning
 
-from pygkernels.cluster import KKMeans_iterative
+from pygkernels.cluster import KKMeans, KKMeans_iterative
 from pygkernels.cluster import _kkmeans_pytorch as backend
 
 DEVICES = ["cpu"] + (["cuda:0"] if torch.cuda.is_available() else [])
@@ -77,6 +78,46 @@ class TestIterative(unittest.TestCase):
                     moved[node] = cluster
                     if len(set(moved)) == 4:
                         self.assertGreater(sse(X, moved), best - 1e-4)
+
+
+class TestFailedRuns(unittest.TestCase):
+    class Scripted(KKMeans):
+        """Returns prepared results instead of clustering"""
+
+        def _predict_once(self, K, init, A=None):
+            return self.results.pop(0)
+
+    def test_failed_trial_is_not_chosen(self):
+        good, bad = np.array([0, 0, 1, 1]), np.array([0, 0, 0, 0])
+        estimator = self.Scripted(n_clusters=2, n_init=2, max_rerun=2, init_measure="inertia", device="cpu")
+        estimator.results = [(bad, 1.0, None, False), (bad, 1.0, None, False), (good, 5.0, None, True)]
+        self.assertEqual(estimator.predict(np.eye(4)).tolist(), good.tolist())
+        estimator.results = [(bad, 1.0, None, False), (bad, 1.0, None, False), (good, 5.0, None, True)]
+        self.assertEqual([x["success"] for x in estimator.predict(np.eye(4), explicit=True)], [False, True])
+
+    def test_one_cluster_is_a_failure(self):
+        """All nodes in cluster 0 after the first step looked like convergence"""
+        h = np.array([[1.0, 0, 0, 0], [1.0, 0, 0, 0]])
+        labels, _, _, success = backend.predict(np.eye(4), h, 100, None, device="cpu")
+        self.assertEqual(labels.tolist(), [0, 0, 0, 0])
+        self.assertFalse(success)
+
+    def test_warning_if_all_trials_failed(self):
+        with self.assertWarns(ConvergenceWarning):
+            KKMeans(n_clusters=2, init_measure="inertia", device="cpu").predict(np.ones((4, 4)))
+
+    def test_wrong_input(self):
+        estimator = KKMeans(n_clusters=2, device="cpu")
+        A = np.ones((4, 4)) - np.eye(4)
+        for value in (np.nan, np.inf, -np.inf):
+            K = np.eye(4)
+            K[0, 1] = K[1, 0] = value
+            with self.assertRaisesRegex(ValueError, "NaN or infinity"):
+                estimator.predict(K, A=A)
+        with self.assertRaisesRegex(ValueError, "adjacency matrix"):
+            estimator.predict(np.eye(4))
+        self.assertEqual(len(estimator.fit(np.eye(4), A=A).labels_), 4)
+        self.assertEqual(len(estimator.fit_predict(np.eye(4), A=A)), 4)
 
 
 if __name__ == "__main__":
