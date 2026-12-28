@@ -1,8 +1,9 @@
-import traceback
+import warnings
 from abc import ABC, abstractmethod
 from typing import Optional
 
 import numpy as np
+from sklearn.exceptions import ConvergenceWarning
 
 from pygkernels.cluster import _kkmeans_pytorch as _backend
 from pygkernels.cluster.base import KernelEstimator
@@ -31,10 +32,6 @@ class KMeans_Fouss(KernelEstimator, ABC):
         self.init = init
         self.init_measure = init_measure
 
-    def fit(self, K, y=None, sample_weight=None):
-        self.labels_ = self.predict(K)
-        return self
-
     def _init_simple(self, K, init):
         n = K.shape[0]
         q_idx = np.arange(n)
@@ -62,53 +59,58 @@ class KMeans_Fouss(KernelEstimator, ABC):
             raise NotImplementedError()
         return h
 
-    def _choose_measure_to_detect_best_trial(self, inertia, modularity):
+    def _quality(self, trial):
         if self.init_measure == "inertia":
-            quality = -inertia
+            return -trial["inertia"]
         elif self.init_measure == "modularity":
-            quality = modularity
+            return trial["modularity"]
         else:
             raise NotImplementedError(f"wrong init_measure: {self.init_measure}")
-        return quality
 
     def _predict_successful_once(self, K: np.array, init_idx: int, init: str, A: Optional[np.array] = None):
+        """
+        Repeat the trial until every cluster has nodes, but not more than max_rerun times
+        """
         np.random.seed(self.random_state + init_idx)
-        labels, inertia, modularity = None, np.nan, np.nan
         for _ in range(self.max_rerun):
-            try:
-                K = K.astype(np.float64)
-                labels, inertia, modularity, success = self._predict_once(K, init, A=A)
-                if success:
-                    quality = self._choose_measure_to_detect_best_trial(inertia, modularity)
-                    return labels, quality, inertia, modularity
-            except Exception or ValueError or FloatingPointError or np.linalg.LinAlgError as e:
-                print(f"trial: {e}")
-                traceback.print_exc()
-                # pass
-        # case if all reruns were unsuccessful
-        print(f"all reruns were unsuccessful")
-        quality = self._choose_measure_to_detect_best_trial(inertia, modularity)
-        return labels, quality, inertia, modularity
+            labels, inertia, modularity, success = self._predict_once(K, init, A=A)
+            if success:
+                break
+        return {
+            "labels": labels,
+            "inertia": float(inertia),
+            "modularity": float(modularity) if modularity is not None else None,
+            "init": init,
+            "success": success,
+        }
 
     @abstractmethod
     def _predict_once(self, K: np.array, init: str, A: Optional[np.array] = None):
         pass
 
     def predict(self, K, explicit=False, A: Optional[np.array] = None):
+        """
+        :param K: kernel matrix, all values have to be finite
+        :param explicit: return a list with the results of all trials instead of labels of the best one
+        :param A: adjacency matrix, needed to choose the best trial if init_measure="modularity"
+        """
+        K = np.asarray(K, dtype=np.float64)
+        if not np.all(np.isfinite(K)):
+            raise ValueError("K contains NaN or infinity")
         if A is not None:
-            A = A.astype(np.float32)
+            A = np.asarray(A, dtype=np.float32)
+        elif self.init_measure == "modularity" and not explicit:
+            raise ValueError('init_measure="modularity" needs the adjacency matrix: predict(K, A=A)')
 
-        inits, best_labels, best_quality = [], None, np.inf
         init_names = self.INIT_NAMES if self.init == "any" else [self.init]
-        for init in init_names:
-            results = [self._predict_successful_once(K, i, init, A=A) for i in range(self.n_init)]
-            for labels, quality, inertia, modularity in results:
-                if explicit:
-                    inits.append({"labels": labels, "inertia": inertia, "modularity": modularity, "init": init})
-                else:
-                    if quality > best_quality or best_labels is None:
-                        best_quality, best_labels = quality, labels
-        return inits if explicit else best_labels
+        trials = [self._predict_successful_once(K, i, init, A=A) for init in init_names for i in range(self.n_init)]
+        if explicit:
+            return trials
+
+        successful = [trial for trial in trials if trial["success"]]
+        if len(successful) == 0:
+            warnings.warn(f"Every trial left fewer than {self.n_clusters} clusters", ConvergenceWarning)
+        return max(successful or trials, key=self._quality)["labels"]
 
 
 class KKMeans(KMeans_Fouss):
