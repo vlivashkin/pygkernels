@@ -9,7 +9,7 @@ Framework for clustering graph nodes using various similarity/dissimilarity meas
 * Adjacency matrix based kernels:
   * **Katz**: Katz kernel (a.k.a. Walk, Von Neumann diffusion kernel)
   * **Comm**: Communicability kernel (a.k.a. Exponential diffusion kernel)
-  * **DFS**: Double Factorial similarity
+  * **DF**: Double Factorial similarity
 * Laplacian based kernels:
   * **For**: Forest kernel (a.k.a. Regularized Laplacian kernel)
   * **Heat**: Heat kernel (a.k.a. Laplacian exponential diffusion kernel)
@@ -17,8 +17,8 @@ Framework for clustering graph nodes using various similarity/dissimilarity meas
   * **Abs**: Absorption kernel
 * Markov matrix based kernels and measures:
   * **PPR**: Personalized PageRank
-  * **MPPR**: Modified Personalized PageRank
-  * **HPR**: PageRank heat similarity measure
+  * **ModifPPR**: Modified Personalized PageRank
+  * **HeatPR**: PageRank heat similarity measure
   * **RSP**: Randomized Shortest Path distance
   * **FE**: Free Energy distance
 * Sigmoid Commute Time:
@@ -80,7 +80,7 @@ n_params = 30  # grid search through n_params in [0, 1] space
 graphs, _ = StochasticBlockModel(n, k, p_in=p_in, p_out=p_out).generate_graphs(n_graphs)
 gridsearch = ParallelByGraphs(adjusted_rand_score, n_params, progressbar=True, ignore_errors=True)
 
-params, ari, error = gridsearch.perform(KKMeans, logComm_H, graphs, k, n_jobs=-1, n_gpu=2)
+params, ari, error = gridsearch.perform(KKMeans, logComm_H, graphs, k, n_jobs=-1, n_gpu=0)  # n_gpu: how many GPUs to use
 best_param = params[np.argmax(ari)]
 ```
 
@@ -89,10 +89,10 @@ best_param = params[np.argmax(ari)]
 from pygkernels.data import Datasets, LFRGenerator
 
 (A, partition), info = Datasets()['news_2cl1_0.1']
-gen = LFRGenerator.params_from_adj_matrix(A, partition, info['k'])
+gen = LFRGenerator.params_from_adj_matrix(A, partition)
 print(gen.generate_info())
 A, partition = gen.generate_graph()
-gen = LFRGenerator.params_from_adj_matrix(A, partition, info['k'])
+gen = LFRGenerator.params_from_adj_matrix(A, partition)
 print(gen.generate_info())
 ```
 
