@@ -41,7 +41,7 @@ class CT_H(Kernel):
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
-        self.K_CT = np.linalg.pinv(h.get_L(self.A))
+        self.K_CT = h.get_L_pinv(self.A)
 
     def get_K(self, param=None):
         return self.K_CT

@@ -33,6 +33,16 @@ def get_normalized_L(A):
     return D_12.dot(L).dot(D_12)
 
 
+def get_L_pinv(A):
+    """
+    Pseudo-inverse of the Laplacian matrix.
+    The computed value of its zero eigenvalue is about 10^-15 of the biggest one, and the default threshold of
+    np.linalg.pinv is the same. When rounding makes it a bit bigger, 10^15 is added to all elements of the result.
+    """
+    L = get_L(A)
+    return np.linalg.pinv(L, rcond=10 * L.shape[0] * np.finfo(np.float64).eps, hermitian=True)
+
+
 def get_P(A):
     """
     Markov matrix.
