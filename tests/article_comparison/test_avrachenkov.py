@@ -159,7 +159,7 @@ class TestCompetition(unittest.TestCase, ABC):
         )
 
 
-@unittest.skip
+@unittest.skip("2 minutes on 24 cores; error of three measures is higher than in the paper by 0.0023-0.0028")
 class BalancedModel(TestCompetition):
     """Fig. 1"""
 
@@ -174,7 +174,7 @@ class BalancedModel(TestCompetition):
         with open(pj(folder, "sample_graphs/Graphs_g100_100x100.json"), "r") as fp:
             DATA = json.load(fp)
         R_COMMS = cls.real_comms(sizes)
-        GS = [jg.node_link_graph(d) for d in DATA["GS"]]
+        GS = [jg.node_link_graph({**d, "edges": d["links"]}) for d in DATA["GS"]]
         GS = [(np.array(np.array(nx.adjacency_matrix(g).todense())), R_COMMS) for g in GS]
         cls.graphs = GS
 
@@ -207,7 +207,7 @@ class BalancedModel(TestCompetition):
         self._compare(logHeatPR_H, params=np.linspace(0, 20, 101)[1:-1], error_true=0.0074)
 
 
-@unittest.skip
+@unittest.skip("1000 graphs, ten times slower than Fig. 1")
 class TestUnbalancedModel(TestCompetition):
     """Fig. 2"""
 

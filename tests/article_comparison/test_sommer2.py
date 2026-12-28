@@ -131,38 +131,38 @@ class TestTable1(ABC):
     def test_RSP(self):
         self.dataset_results(RSP_K, 0.03, 3)
 
-    @unittest.skip
+    @unittest.skip("karate: NMI is 0.84, 1.00 in the paper")
     def test_SP(self):
         self.dataset_results(SP_K, -1, 4)
 
-    @unittest.skip
+    @unittest.skip("the best parameter is not known")
     def test_Comm(self):
         self.dataset_results(Comm_H, -1, 5)
 
-    @unittest.skip
+    @unittest.skip("the best parameter is not known")
     def test_For(self):
         self.dataset_results(For_H, -1, 6)
 
-    @unittest.skip
+    @unittest.skip("the best parameter is not known")
     def test_Heat(self):
         self.dataset_results(Heat_H, -1, 7)
 
-    @unittest.skip
+    @unittest.skip("the best parameter is not known")
     def test_Katz(self):
         self.dataset_results(Katz_H, -1, 8)
 
-    @unittest.skip
+    @unittest.skip("the best parameter is not known")
     def test_logComm(self):
         self.dataset_results(logComm_H, -1, 9)
 
     def test_logFor(self):
         self.dataset_results(logFor_H, 1.0, 10)
 
-    @unittest.skip
+    @unittest.skip("the best parameter is not known")
     def test_logHeat(self):
         self.dataset_results(logHeat_H, -1, 11)
 
-    @unittest.skip
+    @unittest.skip("the best parameter is not known")
     def test_logKatz(self):
         self.dataset_results(logKatz_H, -1, 12)
 

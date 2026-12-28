@@ -117,7 +117,7 @@ class TestTable2(unittest.TestCase):
 
         for result in results:
             self.assertTrue(
-                np.isclose(result["test_nmi"], result["true_nmi"], atol=10.0),
+                np.isclose(result["test_nmi"], result["true_nmi"], atol=0.1),
                 f'{result["graph_name"]}, {result["measure_name"]}: '
                 f'ours:{result["test_nmi"]:.3f} != gt:{result["true_nmi"]:.3f}, diff:{result["diff"]:.3f}',
             )
