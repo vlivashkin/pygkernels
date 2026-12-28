@@ -3,7 +3,7 @@ import unittest
 import networkx as nx
 import numpy as np
 
-from pygkernels.data import StochasticBlockModel
+from pygkernels.data import LFRGenerator, StochasticBlockModel
 
 
 class TestConnectedGraph(unittest.TestCase):
@@ -20,6 +20,37 @@ class TestConnectedGraph(unittest.TestCase):
             self.assertEqual(np.sum(A_connected - A), 2 * (n_components - 1))
             added_edges += n_components - 1
         self.assertGreater(added_edges, 0)
+
+
+class TestSeeds(unittest.TestCase):
+    models = [
+        StochasticBlockModel(50, 2, p_in=0.3, p_out=0.1),
+        LFRGenerator(100, 3, 2, 0.2, average_degree=6, max_degree=20, min_community=20, max_community=50),
+    ]
+
+    @staticmethod
+    def _equal(graph1, graph2):
+        return np.array_equal(graph1[0], graph2[0]) and list(graph1[1]) == list(graph2[1])
+
+    def test_same_seed_same_graph(self):
+        for model in self.models:
+            for method in (model.generate_graph, model.generate_connected_graph):
+                self.assertTrue(self._equal(method(seed=10), method(seed=10)))
+                self.assertFalse(self._equal(method(seed=10), method(seed=11)))
+
+    def test_batches(self):
+        for model in self.models:
+            batch, same, other = [model.generate_graphs(3, seed=seed)[0] for seed in (0, 0, 3)]
+            self.assertTrue(all(self._equal(x, y) for x, y in zip(batch, same)))
+            self.assertFalse(any(self._equal(x, y) for x in batch for y in other))
+
+    def test_global_state_is_not_touched(self):
+        for model in self.models:
+            np.random.seed(0)
+            expected = np.random.random()
+            np.random.seed(0)
+            model.generate_connected_graph(seed=10)
+            self.assertEqual(np.random.random(), expected)
 
 
 if __name__ == "__main__":
