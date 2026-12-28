@@ -1,4 +1,5 @@
 from abc import ABC
+from functools import cached_property
 
 import numpy as np
 from scipy.linalg import expm
@@ -30,10 +31,46 @@ class Kernel(ABC):
             D = self._parent_distance.get_D(param)
             return h.D_to_K(D)
         elif self._parent_kernel:  # use element-wise log transform
-            H0 = self._parent_kernel.get_K(param)
-            return h.ewlog(H0)
+            return self._parent_kernel.get_logK(param)
         else:
             raise NotImplementedError()
+
+    def get_logK(self, param):
+        return h.ewlog(self.get_K(param))
+
+
+class SpectralKernel(Kernel, ABC):
+    """
+    Kernels f(M), M is symmetric. If the largest value of f is much bigger than the others, then
+        K_ij = f_1 w_i w_j (1 + R_ij),  R is small,
+    where w is the leading eigenvector of M. Rounding of K loses R, and with it the clusters. The other factors do not
+    change the distances in log(K), nor in K itself if w is constant, so in this case they are left out.
+    """
+
+    SMALL = 0.1
+
+    def _get_M(self):
+        return self.A
+
+    def _get_ratio(self, t, values, leading):  # f(values) / f(leading)
+        return np.exp(t * (values - leading))
+
+    @cached_property
+    def _eigh(self):
+        return np.linalg.eigh(self._get_M().astype(np.float64))
+
+    def _get_small_R(self, t):
+        if not np.array_equal(self.A, self.A.T):
+            return None
+        values, vectors = self._eigh
+        with np.errstate(all="ignore"):  # not a connected graph, or t is too big
+            V = vectors[:, :-1] / vectors[:, -1:]
+            R = (V * self._get_ratio(t, values[:-1], values[-1])).dot(V.T)
+        return R if np.all(np.abs(R) < self.SMALL) else None
+
+    def get_logK(self, t):
+        R = self._get_small_R(t)
+        return super().get_logK(t) if R is None else np.log1p(R)
 
 
 class CT_H(Kernel):
@@ -69,7 +106,7 @@ class For_H(Kernel):
         return np.linalg.inv(np.eye(size) + t * h.get_L(self.A))
 
 
-class Comm_H(Kernel):
+class Comm_H(SpectralKernel):
     name, _default_scaler = "Comm", scaler.Fraction
 
     def get_K(self, t):
@@ -79,18 +116,22 @@ class Comm_H(Kernel):
         return expm(t * self.A)  # if t < 30 else None
 
 
-class Heat_H(Kernel):
+class Heat_H(SpectralKernel):
     name, _default_scaler = "Heat", scaler.Fraction
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
         self.L = h.get_L(self.A)
 
+    def _get_M(self):
+        return -self.L
+
     def get_K(self, t):
         """
         H0 = exp(-tL)
         """
-        return expm(-t * self.L)
+        R = self._get_small_R(t)
+        return expm(-t * self.L) if R is None else R / len(R)
 
 
 class NHeat_H(Kernel):
@@ -209,7 +250,7 @@ class HeatPR_H(Kernel):
         return expm(-t * (self.I - self.P))
 
 
-class DF_H(Kernel):
+class DF_H(SpectralKernel):
     name, _default_scaler = "DF", scaler.Fraction
 
     def __init__(self, A: np.ndarray, n_iter=30):
@@ -224,6 +265,10 @@ class DF_H(Kernel):
         for i in range(2, max_k + 1):
             mem[i] = mem[i - 2] * i
         return mem
+
+    def _get_ratio(self, t, values, leading):
+        coef = 1 / self.dfac[: self.n_iter]
+        return np.polynomial.polynomial.polyval(t * values, coef) / np.polynomial.polynomial.polyval(t * leading, coef)
 
     def get_K(self, t):
         tA = t * self.A
