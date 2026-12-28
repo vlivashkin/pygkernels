@@ -15,6 +15,16 @@ class TestKMeans(unittest.TestCase):
         expected = sum(np.sum((X[labels == c] - X[labels == c].mean(axis=0)) ** 2) for c in (0, 1))
         self.assertAlmostEqual(float(inertia) / expected, 1, places=4)
 
+    def test_kmeanspp(self):
+        """The next centroid is a point x with probability d(x)^2 / sum d^2, d is the distance to the chosen ones"""
+        X = np.array([[1.0], [2.0], [4.0], [0.0]])  # the last one is at the origin
+        counts = np.zeros(4)
+        for seed in range(20000):
+            np.random.seed(seed)
+            first, second = backend.kmeanspp(X @ X.T, 2, device="cpu").argmax(axis=1)
+            counts[second] += first == 0
+        np.testing.assert_allclose(counts / counts.sum(), np.array([0, 1, 9, 1]) / 11, atol=0.02)
+
 
 if __name__ == "__main__":
     unittest.main()
