@@ -3,7 +3,10 @@ import unittest
 import numpy as np
 import torch
 
+from pygkernels.cluster import KKMeans_iterative
 from pygkernels.cluster import _kkmeans_pytorch as backend
+
+DEVICES = ["cpu"] + (["cuda:0"] if torch.cuda.is_available() else [])
 
 
 def two_blobs(n=20, distance=10.0, seed=0):
@@ -51,6 +54,29 @@ class TestKMeansPlusPlus(unittest.TestCase):
         X = np.array([[0.0], [1.0], [2.0], [3.0]])
         expected = X[:, 0] ** 2 / np.sum(X**2)
         np.testing.assert_allclose(self._second_centroid_frequencies(X), expected, atol=0.02)
+
+
+class TestIterative(unittest.TestCase):
+    def test_returns_labels(self):
+        _, K, labels = two_blobs()
+        for device in DEVICES:
+            result = KKMeans_iterative(n_clusters=2, device=device, init_measure="inertia").predict(K)
+            self.assertEqual(len(set(zip(result, labels))), 2)
+
+    def test_stops_in_local_optimum(self):
+        """No move of a single node makes the sum of squares smaller"""
+        for seed in range(10):
+            X = np.random.RandomState(seed).normal(size=(30, 2))
+            labels = KKMeans_iterative(
+                n_clusters=4, n_init=1, init="all", init_measure="inertia", device="cpu", random_state=seed
+            ).predict(X @ X.T)
+            best = sse(X, labels)
+            for node in range(len(X)):
+                for cluster in range(4):
+                    moved = labels.copy()
+                    moved[node] = cluster
+                    if len(set(moved)) == 4:
+                        self.assertGreater(sse(X, moved), best - 1e-4)
 
 
 if __name__ == "__main__":
