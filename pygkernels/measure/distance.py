@@ -214,9 +214,8 @@ class FE_D(_RSP_like):
 
         # If there any 0 values in Zh (because of isolated nodes), taking
         # log will raise a divide-by-zero error -- ignore it
-        np.seterr(divide="ignore")
-        FE = -np.log(Zh) / beta
-        np.seterr(divide="raise")
+        with np.errstate(divide="ignore"):
+            FE = -np.log(Zh) / beta
         D_FE = 0.5 * (FE + FE.T)
 
         # Just in case, set diagonals to zero:
