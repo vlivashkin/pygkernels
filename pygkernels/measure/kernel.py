@@ -41,7 +41,7 @@ class CT_H(Kernel):
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
-        self.K_CT = np.linalg.pinv(1.0 * h.get_L(self.A), rtol=None)  # numpy's own tolerance, n * eps; it needs floats
+        self.K_CT = np.linalg.pinv(h.get_L(self.A.astype(np.float64)), rtol=None)  # numpy's own tolerance, n * eps
 
     def get_K(self, param=None):
         return self.K_CT
@@ -239,7 +239,7 @@ class Abs_H(Kernel):
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
-        self.L = h.get_L(A)
+        self.L = h.get_L(A.astype(np.float64))
 
     def get_K(self, t):
-        return np.linalg.pinv(t * self.A + 1.0 * self.L, rtol=None)  # it is the Laplacian if t = 0
+        return np.linalg.pinv(t * self.A + self.L, rtol=None)  # it is the Laplacian if t = 0

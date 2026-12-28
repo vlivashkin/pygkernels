@@ -21,12 +21,10 @@ class TestMeasures(unittest.TestCase):
 
     def test_commute_time_of_a_path(self):
         """The resistance of a path is the sum of 1 / weight, also if the weights are very different or float32"""
-        for weights, dtype in (((1, 1e-10), np.float64), ((0.1, 0.2), np.float32)):
-            A = np.zeros((3, 3), dtype=dtype)
-            A[0, 1] = A[1, 0] = weights[0]
-            A[1, 2] = A[2, 1] = weights[1]
+        for weights, dtype in (((1, 1e-10), np.float64), ((0.1, 0.2), np.float32), (np.ones(299), np.float32)):
+            A = (np.diag(weights, 1) + np.diag(weights, -1)).astype(dtype)
             K = CT_H(A).get_K()
-            np.testing.assert_allclose(K[0, 0] + K[2, 2] - K[0, 2] - K[2, 0], sum(1 / w for w in weights), rtol=1e-4)
+            np.testing.assert_allclose(K[0, 0] + K[-1, -1] - K[0, -1] - K[-1, 0], sum(1 / w for w in weights), rtol=1e-4)
 
     def test_fe_keeps_numpy_settings(self):
         before = np.geterr()
