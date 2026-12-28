@@ -30,6 +30,10 @@ class TestEstimators(unittest.TestCase):
         logging.info("Ward: {}".format(y_pred_ward))
         logging.info("Spectral Clustering: {}".format(y_pred_spectral))
 
+    def test_spectral_equal_eigenvalues(self):
+        K = np.full((6, 6), 0.1) + 0.9 * np.eye(6)
+        self.assertEqual(len(SpectralClustering_rubanov(2, random_state=0).predict(K)), 6)
+
 
 class TestWorkflow(unittest.TestCase):
     def __init__(self, *args, **kwargs):
