@@ -108,5 +108,32 @@ class TestSideEffects(unittest.TestCase):
         np.testing.assert_allclose(results[2], distance.get_D(distance.scaler.scale(0.5)))
 
 
+class TestShortcuts(unittest.TestCase):
+    """The same matrices by their definitions"""
+
+    def setUp(self):
+        self.A, _ = StochasticBlockModel(30, 2, p_in=0.4, p_out=0.1).generate_connected_graph(seed=0)
+        self.D = np.diag(self.A.sum(axis=0))
+
+    def test_normalized_matrices(self):
+        D_inv = np.linalg.inv(self.D)
+        np.testing.assert_allclose(h.get_P(self.A), D_inv @ self.A)
+        np.testing.assert_allclose(
+            h.get_normalized_L(self.A), np.sqrt(D_inv) @ (self.D - self.A) @ np.sqrt(D_inv), atol=1e-14
+        )
+
+    def test_centering(self):
+        distances = np.random.RandomState(0).random_sample((30, 30))
+        H = np.eye(30) - 1 / 30
+        np.testing.assert_allclose(h.D_to_K(distances), -0.5 * H @ distances @ H, atol=1e-14)
+
+    def test_spectral_radius(self):
+        bipartite = np.kron(np.array([[0, 1], [1, 0]]), np.ones((3, 3)))
+        directed = np.array([[0, 1, 1], [0, 0, 1], [1, 0, 0]])
+        for A in (self.A, bipartite, directed):
+            expected = np.max(np.abs(np.linalg.eigvals(A)))
+            self.assertAlmostEqual(h.get_spectral_radius(A), expected)
+
+
 if __name__ == "__main__":
     unittest.main()
