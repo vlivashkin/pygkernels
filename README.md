@@ -1,4 +1,5 @@
 [![Build Status](https://app.travis-ci.com/vlivashkin/pygkernels.svg?branch=master)](https://app.travis-ci.com/vlivashkin/pygkernels)
+[![tests](https://github.com/vlivashkin/pygkernels/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/vlivashkin/pygkernels/actions/workflows/tests.yml)
 [![codecov](https://codecov.io/gh/vlivashkin/pygkernels/branch/master/graph/badge.svg)](https://codecov.io/gh/vlivashkin/pygkernels)
 # pygkernels &mdash; Kernels on Graphs for Python
 
