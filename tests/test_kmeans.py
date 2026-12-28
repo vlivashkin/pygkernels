@@ -145,5 +145,33 @@ class TestRandomState(unittest.TestCase):
         self.assertGreater(len(set(map(tuple, results))), 1)
 
 
+class TestPrecision(unittest.TestCase):
+    """Clustering works in float32; what does not change the distances should not change the result"""
+
+    def _check(self, transform):
+        X, K, labels = two_blobs(distance=3.0)
+        for estimator_class in (KKMeans, KKMeans_iterative):
+            for init in ("one", "all", "k-means++"):
+                estimator = estimator_class(2, n_init=3, init=init, init_measure="inertia", device="cpu")
+                expected, result = estimator.predict(K, explicit=True), estimator.predict(transform(K), explicit=True)
+                for x, y in zip(expected, result):
+                    self.assertEqual(x["labels"].tolist(), y["labels"].tolist())
+                    self.assertAlmostEqual(x["inertia"] / sse(X, x["labels"]), 1, places=4)
+
+    def test_big_constant(self):
+        self._check(lambda K: K + 1e8)
+
+    def test_big_rows_and_columns(self):
+        shift = 1e7 * np.random.RandomState(0).random_sample((40, 1))
+        self._check(lambda K: K + shift + shift.T)
+
+    def test_big_values(self):
+        self._check(lambda K: K * 1e40)
+
+    def test_not_symmetric(self):
+        noise = np.random.RandomState(0).normal(size=(40, 40))
+        self._check(lambda K: K + noise - noise.T)
+
+
 if __name__ == "__main__":
     unittest.main()
