@@ -4,7 +4,7 @@ import numpy as np
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Datasets, StochasticBlockModel
-from pygkernels.measure import Abs_H, CT_H, DF_H, Katz_H, SCT_H, logAbs_H, logDF_H, logKatz_H
+from pygkernels.measure import distances, kernels, Abs_H, CT_H, DF_H, FE_D, Katz_H, SCT_H, logAbs_H, logDF_H, logFor_D, logKatz_H
 
 
 class TestCommuteTime(unittest.TestCase):
@@ -78,6 +78,34 @@ class TestDoubleFactorial(unittest.TestCase):
     def test_not_connected(self):
         A = np.kron(np.eye(2), np.ones((3, 3)) - np.eye(3))
         np.testing.assert_allclose(DF_H(A).get_K(1), self._by_definition(A, 1, 100))
+
+
+class TestSideEffects(unittest.TestCase):
+    def setUp(self):
+        self.A = Datasets().karate[0][0].astype(np.float64)
+
+    def test_numpy_errors(self):
+        """FE_D switched on exceptions for a division by zero in the whole program"""
+        before = np.geterr()
+        FE_D(self.A).get_D(1.0)
+        self.assertEqual(np.geterr(), before)
+
+    def test_ewlog_keeps_its_argument(self):
+        K = np.array([[1.0, 0.0], [-1.0, 2.0]])
+        logK = h.ewlog(K)
+        np.testing.assert_array_equal(K, [[1, 0], [-1, 2]])
+        np.testing.assert_array_equal(logK, [[0, -np.inf], [-np.inf, np.log(2)]])
+
+    def test_names_are_different(self):
+        for measures in (distances, kernels):
+            self.assertEqual(len(set(x.name for x in measures)), len(measures))
+
+    def test_grid_search(self):
+        params = np.linspace(0.1, 0.9, 5)
+        distance = logFor_D(self.A)
+        results = distance.grid_search(params)
+        self.assertEqual(results.shape, (5, 34, 34))
+        np.testing.assert_allclose(results[2], distance.get_D(distance.scaler.scale(0.5)))
 
 
 if __name__ == "__main__":
