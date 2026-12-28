@@ -4,7 +4,7 @@ import numpy as np
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Samples, StochasticBlockModel
-from pygkernels.measure import CT_H, FE_D
+from pygkernels.measure import CT_H, FE_D, distances
 
 
 class TestMeasures(unittest.TestCase):
@@ -17,6 +17,9 @@ class TestMeasures(unittest.TestCase):
         before = np.geterr()
         FE_D(Samples.diploma_matrix).get_D(1.0)
         self.assertEqual(np.geterr(), before)
+
+    def test_names_are_different(self):
+        self.assertEqual(len(set(x.name for x in distances)), len(distances))
 
 
 if __name__ == "__main__":
