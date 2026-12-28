@@ -32,10 +32,10 @@ class KMeans_Fouss(KernelEstimator, ABC):
         self.init = init
         self.init_measure = init_measure
 
-    def _init_simple(self, K, init):
+    def _init_simple(self, K, init, random_state):
         n = K.shape[0]
         q_idx = np.arange(n)
-        np.random.shuffle(q_idx)
+        random_state.shuffle(q_idx)
 
         h = np.zeros((self.n_clusters, n), dtype=np.float64)
         if init == "one":  # one: choose one node for each cluster
@@ -50,11 +50,11 @@ class KMeans_Fouss(KernelEstimator, ABC):
             raise NotImplementedError()
         return h
 
-    def _init_h(self, K: np.array, init: str):
+    def _init_h(self, K: np.array, init: str, random_state: np.random.RandomState):
         if init in ["one", "all"]:
-            h = self._init_simple(K, init=init)
+            h = self._init_simple(K, init, random_state)
         elif init == "k-means++":
-            h = _backend.kmeanspp(K, self.n_clusters, device=self.device)
+            h = _backend.kmeanspp(K, self.n_clusters, random_state, device=self.device)
         else:
             raise NotImplementedError()
         return h
@@ -71,9 +71,9 @@ class KMeans_Fouss(KernelEstimator, ABC):
         """
         Repeat the trial until every cluster has nodes, but not more than max_rerun times
         """
-        np.random.seed(self.random_state + init_idx)
+        random_state = np.random.RandomState(None if self.random_state is None else self.random_state + init_idx)
         for _ in range(self.max_rerun):
-            labels, inertia, modularity, success = self._predict_once(K, init, A=A)
+            labels, inertia, modularity, success = self._predict_once(K, init, random_state, A=A)
             if success:
                 break
         return {
@@ -85,7 +85,7 @@ class KMeans_Fouss(KernelEstimator, ABC):
         }
 
     @abstractmethod
-    def _predict_once(self, K: np.array, init: str, A: Optional[np.array] = None):
+    def _predict_once(self, K: np.array, init: str, random_state, A: Optional[np.array] = None):
         pass
 
     def predict(self, K, explicit=False, A: Optional[np.array] = None):
@@ -124,8 +124,8 @@ class KKMeans(KMeans_Fouss):
 
     name = "KKMeans"
 
-    def _predict_once(self, K: np.array, init: str, A: Optional[np.array] = None):
-        h_init = self._init_h(K, init)
+    def _predict_once(self, K: np.array, init: str, random_state, A: Optional[np.array] = None):
+        h_init = self._init_h(K, init, random_state)
         labels, inertia, modularity, is_ok = _backend.predict(K, h_init, self.max_iter, A, device=self.device)
         return labels, inertia, modularity, is_ok
 
@@ -141,9 +141,9 @@ class KKMeans_iterative(KMeans_Fouss):
 
     name = "KKMeans_iterative"
 
-    def _predict_once(self, K: np.array, init: str, A: Optional[np.array] = None):
-        h_init = self._init_h(K, init)
+    def _predict_once(self, K: np.array, init: str, random_state, A: Optional[np.array] = None):
+        h_init = self._init_h(K, init, random_state)
         labels, inertia, modularity, is_ok = _backend.iterative_predict(
-            K, h_init, self.max_iter, self.EPS, A, device=self.device
+            K, h_init, self.max_iter, self.EPS, A, random_state, device=self.device
         )
         return labels, inertia, modularity, is_ok

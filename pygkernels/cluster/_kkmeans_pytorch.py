@@ -29,7 +29,7 @@ def _modularity(A, labels):
 
 
 @torch_func
-def kmeanspp(K, n_clusters, device):
+def kmeanspp(K, n_clusters, random_state, device):
     """
     k-means++ initialization for k-means
     The method will work only if all the distances is finite
@@ -40,7 +40,7 @@ def kmeanspp(K, n_clusters, device):
     e = torch.eye(n, dtype=torch.float32).to(device)
     h = torch.zeros((n_clusters, n), dtype=torch.float32).to(device)
 
-    first_centroid = np.random.randint(n)
+    first_centroid = random_state.randint(n)
     h[0, first_centroid] = 1
     for c_idx in range(1, n_clusters):
         h_e = h[:c_idx].unsqueeze(1) - e.unsqueeze(0)  # [c_idx, n, n]
@@ -49,9 +49,9 @@ def kmeanspp(K, n_clusters, device):
         min_distances = min_distances.clamp_min(0).double()
         if torch.sum(min_distances) > 0:
             p = (min_distances / min_distances.sum()).cpu().numpy()
-            next_centroid = np.random.choice(range(n), p=p)
+            next_centroid = random_state.choice(range(n), p=p)
         else:  # no way to make all different centroids; let's choose random one just for rerun
-            next_centroid = np.random.choice(range(n))
+            next_centroid = random_state.choice(range(n))
         h[c_idx, next_centroid] = 1
     return h
 
@@ -83,7 +83,7 @@ def predict(K, h, max_iter: int, A, device):
 
 
 @torch_func
-def iterative_predict(K, h, max_iter: int, eps: float, A, device):
+def iterative_predict(K, h, max_iter: int, eps: float, A, random_state, device):
     n_clusters, n = h.shape
     e = torch.eye(n, dtype=torch.float32).to(device)
 
@@ -105,7 +105,7 @@ def iterative_predict(K, h, max_iter: int, eps: float, A, device):
     labels = l.clone()
     for _ in range(max_iter):
         node_order = np.array(list(range(n)))
-        np.random.shuffle(node_order)
+        random_state.shuffle(node_order)
         for i in node_order:  # for each node
             own = l[i].item()
             if nn[own] == 1:  # the move would leave an empty cluster
