@@ -22,6 +22,35 @@ class TestConnectedGraph(unittest.TestCase):
         self.assertGreater(added_edges, 0)
 
 
+class TestStochasticBlockModel(unittest.TestCase):
+    def test_graph_by_definition(self):
+        """Every pair of nodes is a separate call of np.random.choice, row by row"""
+        for model in (
+            StochasticBlockModel(20, 2, p_in=0.3, p_out=0.1),
+            StochasticBlockModel(20, 3, balance=0.5, p_in=0.7, p_out=0.2),
+            StochasticBlockModel(20, 2, cluster_sizes=[5, 15], probability_matrix=np.array([[0.9, 0.05], [0.05, 0.4]])),
+        ):
+            A, partition = model.generate_graph(seed=5)
+            random_state = np.random.RandomState(5)
+            expected = np.zeros((20, 20))
+            for i in range(20):
+                for j in range(i + 1, 20):
+                    if model.probability_matrix_mode:
+                        p = model.probability_matrix[partition[i], partition[j]]
+                    else:
+                        p = model.p_in if partition[i] == partition[j] else model.p_out
+                    expected[i, j] = expected[j, i] = random_state.choice([0, 1], p=[1 - p, p])
+            self.assertTrue(np.array_equal(A, expected))
+
+    def test_cluster_sizes(self):
+        cluster_sizes = [10, 9]
+        model = StochasticBlockModel(20, 2, cluster_sizes=cluster_sizes, p_in=0.3, p_out=0.1)
+        self.assertEqual(cluster_sizes, [10, 9])
+        self.assertEqual(list(model.cluster_sizes), [11, 9])
+        with self.assertRaises(ValueError):
+            StochasticBlockModel(20, 2, cluster_sizes=[10, 25], p_in=0.3, p_out=0.1)
+
+
 class TestSeeds(unittest.TestCase):
     models = [
         StochasticBlockModel(50, 2, p_in=0.3, p_out=0.1),

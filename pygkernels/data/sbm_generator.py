@@ -32,12 +32,14 @@ class StochasticBlockModel(GraphGenerator):
             cluster_sizes_str = f"balance={balance:.2f}"
         elif cluster_sizes is not None:
             assert len(cluster_sizes) == n_classes
-            self.cluster_sizes = cluster_sizes
+            self.cluster_sizes = list(cluster_sizes)
             cluster_sizes_str = f"cluster_sizes={cluster_sizes}"
         else:
             self.cluster_sizes = [self.n // self.k] * self.k
             cluster_sizes_str = f"equal classes"
         self.cluster_sizes[0] += self.n - np.sum(self.cluster_sizes)
+        if np.min(self.cluster_sizes) < 1:
+            raise ValueError(f"{self.n} nodes are not enough for {cluster_sizes_str}")
 
         name_parts = ["n={}".format(self.n), "k={}".format(self.k), cluster_sizes_str, probability_matrix_str]
         self.name = ", ".join(name_parts)
@@ -58,20 +60,18 @@ class StochasticBlockModel(GraphGenerator):
     def generate_graph(self, seed=None):
         random_state = check_random_state(seed)
 
-        partition = []
-        for i in range(self.k):
-            partition.extend([i] * self.cluster_sizes[i])
+        partition = np.repeat(np.arange(self.k), self.cluster_sizes)
+
+        i, j = np.triu_indices(self.n, k=1)
+        if self.probability_matrix_mode:
+            p = np.asarray(self.probability_matrix)[partition[i], partition[j]]
+        else:
+            p = np.where(partition[i] == partition[j], self.p_in, self.p_out)
+        if np.any((p < 0) | (p > 1)):
+            raise ValueError("probabilities have to be between 0 and 1")
 
         A = np.zeros((self.n, self.n))
-        for i in range(self.n):
-            for j in range(i + 1, self.n):
-                if self.probability_matrix_mode:
-                    p = self.probability_matrix[partition[i]][partition[j]]
-                else:
-                    p = self.p_in if partition[i] == partition[j] else self.p_out
-                k = random_state.choice([0, 1], p=[1 - p, p])
-                if k:
-                    A[i][j] = 1
-                    A[j][i] = 1
+        A[i, j] = random_state.random_sample(len(p)) >= 1 - p
+        A += A.T
 
-        return A, partition
+        return A, partition.tolist()
