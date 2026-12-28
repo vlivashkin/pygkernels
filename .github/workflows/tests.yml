@@ -11,16 +11,14 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-24.04 # the last one with python 3.9
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - python: "3.9"
-            resolution: lowest-direct # the oldest versions which setup.py allows
           - python: "3.12"
-            resolution: highest
+            resolution: lowest-direct # the oldest versions which setup.py allows
           - python: "3.14"
             resolution: highest
     name: python ${{ matrix.python }}, ${{ matrix.resolution }}
