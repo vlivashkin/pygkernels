@@ -1,5 +1,6 @@
 from collections import Counter
 
+import networkx as nx
 import numpy as np
 import powerlaw
 from networkx import LFR_benchmark_graph
@@ -110,6 +111,7 @@ class LFRGenerator(GraphGenerator):
             max_iters=500,
             seed=seed,
         )
+        G.remove_edges_from(list(nx.selfloop_edges(G)))  # networkx leaves them in the graph
         A, partition = nx2np(G)
         self.k = len(set(partition))
         return A, partition
