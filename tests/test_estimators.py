@@ -71,7 +71,7 @@ class TestEstimators(unittest.TestCase):
         self.assertTrue(np.isclose(modularity_nx, mod_ours_torch, atol=0.0001))
 
     def test_modularity_LFR(self):
-        A, gt = LFRGenerator(200, 5, 5, 0.7, min_degree=5).generate_graph(seed=0)
+        A, gt = LFRGenerator(200, 5, 5, 0.7, min_degree=5).generate_graph()
         A, gt = np.array(A), np.array(gt)
         np.fill_diagonal(A, 0)
 

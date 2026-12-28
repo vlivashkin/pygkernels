@@ -2,7 +2,6 @@ from abc import ABC
 
 import numpy as np
 from scipy.linalg import expm
-from scipy.special import erf
 
 from pygkernels.measure import scaler
 from . import shortcuts as h
@@ -42,7 +41,7 @@ class CT_H(Kernel):
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
-        self.K_CT = h.get_L_pinv(self.A)
+        self.K_CT = np.linalg.pinv(h.get_L(self.A))
 
     def get_K(self, param=None):
         return self.K_CT
@@ -56,7 +55,7 @@ class Katz_H(Kernel):
         H0 = (I - tA)^{-1}
         """
         size = self.A.shape[0]
-        return np.linalg.inv(np.eye(size) - t * self.A)
+        return np.linalg.pinv(np.eye(size) - t * self.A)
 
 
 class For_H(Kernel):
@@ -138,12 +137,14 @@ class CCT_H(Kernel):
             vol(G) is the volume of the graph (sum of all elements of A)
         K_CCT = HD^{-1/2}M(I - M)^{-1}MD^{-1/2}H
         """
+        size = A.shape[0]
+        I = np.eye(size)
         d = np.sum(A, axis=0).reshape((-1, 1))
-        d05 = np.power(d, -0.5)
+        D05 = np.diag(np.power(d, -0.5)[:, 0])
+        H = np.eye(size) - np.ones((size, size)) / size
         volG = np.sum(A)
-        M = d05 * (A - d.dot(d.transpose()) / volG) * d05.transpose()
-        K = d05 * M.dot(np.linalg.pinv(np.eye(A.shape[0]) - M, hermitian=True)).dot(M) * d05.transpose()
-        return -2 * h.D_to_K(K)  # HKH
+        M = D05.dot(A - d.dot(d.transpose()) / volG).dot(D05)
+        return H.dot(D05).dot(M).dot(np.linalg.pinv(I - M)).dot(M).dot(D05).dot(H)
 
     def get_K(self, alpha=None):
         return self.K_CCT
@@ -211,33 +212,25 @@ class HeatPR_H(Kernel):
 class DF_H(Kernel):
     name, _default_scaler = "DF", scaler.Fraction
 
-    def __init__(self, A: np.ndarray):
+    def __init__(self, A: np.ndarray, n_iter=30):
         super().__init__(A)
-        self.eigenvalues, self.eigenvectors = np.linalg.eigh(self.A)
+        self.n_iter = n_iter
+        self.dfac = self.calc_double_factorial(n_iter)
+
+    @staticmethod
+    def calc_double_factorial(max_k):
+        mem = np.zeros((max_k + 1,))
+        mem[0], mem[1] = 1, 1
+        for i in range(2, max_k + 1):
+            mem[i] = mem[i - 2] * i
+        return mem
 
     def get_K(self, t):
-        """
-        H0 = I + tA + (tA)^2 / 2!! + (tA)^3 / 3!! + ... = f(tA), f(x) = exp(x^2 / 2) * (1 + sqrt(pi / 2) * erf(x / sqrt(2)))
-        """
-        x = t * self.eigenvalues
-        with np.errstate(over="ignore", invalid="ignore"):
-            f = np.exp(x**2 / 2) * (1 + np.sqrt(np.pi / 2) * erf(x / np.sqrt(2)))
-            K = (self.eigenvectors * f).dot(self.eigenvectors.T)
-        # all elements have an error of the size of the biggest one, so tiny elements need the series
-        return self._sum_series(t) if np.min(K) < 1e-9 * np.max(K) else K
-
-    def _sum_series(self, t):
-        n, x2 = self.A.shape[0], (t * np.max(np.abs(self.eigenvalues))) ** 2
-        t2A2 = t * t * self.A.dot(self.A)
-        previous, term = np.eye(n), t * self.A
-        K = previous + term
-        k, n_reached, is_new_reached = 1, n, True
-        # terms decrease when k > x^2; K[i, j] is zero until k is the length of the shortest path from i to j
-        while k < 2 * x2 or np.any(term > np.finfo(np.float64).eps * K) or is_new_reached:
-            k += 1
-            previous, term = term, previous.dot(t2A2) / k
-            K += term
-            n_reached, is_new_reached = np.count_nonzero(K), np.count_nonzero(K) > n_reached
+        tA = t * self.A
+        K, tA_k = np.eye(tA.shape[0]), np.eye(tA.shape[0])
+        for i in range(1, self.n_iter):
+            tA_k = tA_k.dot(tA)
+            K += tA_k / self.dfac[i]
         return K
 
 
@@ -249,9 +242,4 @@ class Abs_H(Kernel):
         self.L = h.get_L(A)
 
     def get_K(self, t):
-        """
-        H0 = (tA + L)^{-1}
-        """
-        if t == 0:
-            return h.get_L_pinv(self.A)
-        return np.linalg.inv(t * self.A + self.L)
+        return np.linalg.pinv(t * self.A + self.L)

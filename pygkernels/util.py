@@ -23,7 +23,7 @@ def linspace(start, stop, num=50):
     """
     grid = list(np.linspace(start, stop, num))
     step = (stop - start) / (num - 1)
-    grid.extend([start + 0.1 * step, start + 0.5 * step, stop - 0.1 * step, stop - 0.5 * step])
+    grid.extend([0.1 * step, 0.5 * step, stop - 0.1 * step, stop - 0.5 * step])
     return sorted(grid)
 
 

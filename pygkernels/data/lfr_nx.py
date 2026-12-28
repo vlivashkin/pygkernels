@@ -1,6 +1,5 @@
 from collections import Counter
 
-import networkx as nx
 import numpy as np
 import powerlaw
 from networkx import LFR_benchmark_graph
@@ -19,8 +18,7 @@ def estimate_mu(graph, partition):
 
 
 def power_law(values, maxval=200):
-    # powerlaw 2 looks for the exponent below 3 by default
-    tau = powerlaw.Fit(values, verbose=False, parameter_ranges={"alpha": [1, None]}).alpha
+    tau = powerlaw.Fit(values, verbose=False).alpha
     if tau > maxval or np.isnan(tau):
         tau = maxval
     return tau
@@ -101,9 +99,8 @@ class LFRGenerator(GraphGenerator):
             self.tau1,
             self.tau2,
             self.mu,
-            # networkx needs exactly one of these two
             average_degree=self.average_degree,
-            min_degree=self.min_degree if self.average_degree is None else None,
+            min_degree=self.min_degree,
             max_degree=self.max_degree,
             min_community=self.min_community,
             max_community=self.max_community,
@@ -111,7 +108,6 @@ class LFRGenerator(GraphGenerator):
             max_iters=500,
             seed=seed,
         )
-        G.remove_edges_from(list(nx.selfloop_edges(G)))  # networkx leaves them in the graph
         A, partition = nx2np(G)
         self.k = len(set(partition))
         return A, partition

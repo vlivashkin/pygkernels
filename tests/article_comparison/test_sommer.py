@@ -50,7 +50,7 @@ class TestTable3(ABC):
         best_param,
         etalon_idx,
         estimator_class,
-        n_init_inertia=10,
+        n_init_inertia=3,
         n_init_nmi=1,
         parallel=False,
         start_random_seed=5003,

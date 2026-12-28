@@ -74,7 +74,7 @@ class Table1Tests(unittest.TestCase):
     def test_SCT_RI(self):
         self._newsgroup_results("SCT RI", rand_index, 0)
 
-    @unittest.skip("news_2cl2: ARI is 0.70, 0.83 in the paper")
+    @unittest.skip
     def test_SCT_ARI(self):
         self._newsgroup_results("SCT ARI", adjusted_rand_score, 1)
 

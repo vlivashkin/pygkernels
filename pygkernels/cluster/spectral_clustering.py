@@ -9,16 +9,13 @@ from pygkernels.cluster.base import KernelEstimator
 class SpectralClustering_rubanov(KernelEstimator):
     name = "SpectralClustering_rubanov"
 
-    def __init__(self, n_clusters, n_init=10, random_state=None, device="cpu"):
-        super().__init__(n_clusters, random_state=random_state, device=device)
+    def __init__(self, n_clusters, n_init=10, random_state=None):
+        super().__init__(n_clusters)
         self.n_init = n_init
+        self.random_state = random_state
 
     def _max_ort(self, M):
-        if np.allclose(M, M.T):
-            val, vec = np.linalg.eigh((M + M.T) / 2)
-        else:
-            # eigenvalues of kernels are real, but close ones can get a small imaginary part from rounding
-            val, vec = [np.real(x) for x in np.linalg.eig(M)]
+        val, vec = np.linalg.eig(M)
         ind = np.argpartition(val, -self.n_clusters)[-self.n_clusters :]
         return vec[:, ind]
 

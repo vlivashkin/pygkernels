@@ -25,7 +25,7 @@ class Distance(ABC):
         return np.power(D, self.power) if self.power else D
 
     def grid_search(self, params=np.linspace(0, 1, 55)):
-        results = np.zeros((len(params),) + self.A.shape)
+        results = np.array((params.shape[0],))
         for idx, param in enumerate(self.scaler.scale_list(params)):
             results[idx] = self.get_D(param)
         return results
@@ -214,8 +214,9 @@ class FE_D(_RSP_like):
 
         # If there any 0 values in Zh (because of isolated nodes), taking
         # log will raise a divide-by-zero error -- ignore it
-        with np.errstate(divide="ignore"):
-            FE = -np.log(Zh) / beta
+        np.seterr(divide="ignore")
+        FE = -np.log(Zh) / beta
+        np.seterr(divide="raise")
         D_FE = 0.5 * (FE + FE.T)
 
         # Just in case, set diagonals to zero:

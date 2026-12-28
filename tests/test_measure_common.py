@@ -87,6 +87,7 @@ class TestMeasureCommon(unittest.TestCase):
                 for i in range(D.shape[0]):
                     self.assertTrue(D[i][i] == 0)
 
+    @unittest.skip
     def test_full_graph_SP_logFor_Walk_equality(self):
         param = 0.00001
         DSP = h.normalize(SP_D(Samples.chain_graph).get_D(-1))

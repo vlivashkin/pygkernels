@@ -310,6 +310,4 @@ def preddict2list(y):
 
 
 def sns1(y_true, y_pred):
-    # Clustering accepts only lists of python integers
-    y_true, y_pred = [np.unique(y, return_inverse=True)[1].reshape(-1).tolist() for y in (y_true, y_pred)]
-    return SokalAndSneath1().score(y_true, y_pred)
+    return SokalAndSneath1().score(y_true, y_pred.tolist())

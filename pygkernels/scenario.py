@@ -1,9 +1,10 @@
 import logging
 from collections import defaultdict
 from functools import partial
+from itertools import combinations
+from random import shuffle
 
 import numpy as np
-import torch
 from joblib import Parallel, delayed
 from tqdm import tqdm
 
@@ -82,11 +83,12 @@ class ParallelByGraphs:
     """
 
     def __init__(self, scorer, params_flat, progressbar=False, verbose=False, ignore_errors=False):
-        """
-        :param params_flat: number of points from 0 to 1, or a list of them
-        """
         self.scorer = scorer
-        self.params_flat = np.linspace(0, 1, params_flat) if np.ndim(params_flat) == 0 else np.array(params_flat)
+        self.params_flat = (
+            params_flat
+            if type(params_flat) == list or type(params_flat) == np.array
+            else np.linspace(0, 1, params_flat)
+        )
         self.progressbar = progressbar
         self.verbose = verbose
         self.ignore_errors = ignore_errors
@@ -94,7 +96,7 @@ class ParallelByGraphs:
     def _calc_param(self, param_flat, kernel, estimator, y_true):
         param = kernel.scaler.scale(param_flat)
         K = kernel.get_K(param)
-        y_pred = estimator.fit_predict(K, A=kernel.A)
+        y_pred = estimator.fit_predict(K)
         score = self.scorer(y_true, y_pred)
         return score
 
@@ -102,7 +104,7 @@ class ParallelByGraphs:
         if self.ignore_errors:
             try:
                 return func()
-            except Exception as e:
+            except Exception or FloatingPointError or np.linalg.LinAlgError as e:
                 if self.verbose:
                     logging.error(f"{error_prefix}: {e}")
                 return None
@@ -129,13 +131,7 @@ class ParallelByGraphs:
                 graph_results[param_flat] = score
         return graph_results
 
-    def perform(self, estimator_class, kernel_class, graphs, n_classes, n_jobs=1, n_gpu=None):
-        """
-        :param n_jobs: number of processes, -1 for all processors
-        :param n_gpu: number of GPUs shared by the processes, all available ones by default, 0 to use only processors
-        """
-        if n_gpu is None:
-            n_gpu = torch.cuda.device_count()
+    def perform(self, estimator_class, kernel_class, graphs, n_classes, n_jobs=1, n_gpu=2):
         raw_param_dict = defaultdict(list)
         if len(graphs) == 1:  # single graph scenario
             graph_results = self._calc_graph(
@@ -143,7 +139,7 @@ class ParallelByGraphs:
             )
             for param_flat, ari in graph_results.items():
                 raw_param_dict[param_flat].append(ari)
-        elif n_jobs != 1:  # parallel
+        elif n_jobs > 1:  # parallel
             if self.progressbar:
                 graphs = tqdm(graphs, desc=kernel_class.name)
             all_graph_results = Parallel(n_jobs=n_jobs)(
@@ -204,7 +200,7 @@ def plot_results(ax, toplot, xlim=(0, 1), ylim=(-0.01, 1.01), nolegend=False):
 
 class RejectCurve:
     """
-    High-level class for calculation i.e. reject curves: tpr vs. fpr, kept as pairs (fpr, tpr)
+    High-level class for calculation i.e. reject curves: tpr vs. fpr
     """
 
     def __init__(self, columns: list, distances: list, generator_class, best_params):
@@ -220,23 +216,24 @@ class RejectCurve:
         self._best_params = ddict2dict(self._best_params)
 
     @staticmethod
-    def _reject_curve(D, y_true, need_shuffle):
-        """
-        :param D: matrix of distances
-        :param need_shuffle: random order of pairs with the same distance, otherwise it is the order of nodes
-        :return: fpr and tpr (x and y of the plot) when pairs of nodes are added one by one from the closest one
-        """
-        a, b = np.triu_indices(len(D), k=1)
-        distances, y_true = D[a, b], np.asarray(y_true)
-        same_class = (y_true[a] == y_true[b])[~np.isnan(distances)]
-        distances = distances[~np.isnan(distances)]
+    def _reject_curve(K, y_true, need_shuffle):
+        pairs = [
+            (K[a, b], y_true[a] == y_true[b])
+            for a, b in combinations(range(K.shape[0]), 2)
+            if a != b and not np.isnan(K[a, b])
+        ]
         if need_shuffle:
-            order = np.random.permutation(len(distances))
-            distances, same_class = distances[order], same_class[order]
-        same_class = same_class[np.argsort(distances, kind="stable")]
-        tpr = np.concatenate([[0], np.cumsum(same_class)])
-        fpr = np.concatenate([[0], np.cumsum(~same_class)])
-        return fpr / fpr[-1], tpr / tpr[-1]
+            shuffle(pairs)
+        pairs = sorted(pairs, key=lambda x: x[0])
+        tpr, fpr = [0], [0]
+        for _, same_class in pairs:
+            if same_class:
+                increment = 1, 0
+            else:
+                increment = 0, 1
+            tpr.append(tpr[-1] + increment[0])
+            fpr.append(fpr[-1] + increment[1])
+        return np.array(fpr, dtype=float) / fpr[-1], np.array(tpr, dtype=float) / tpr[-1]
 
     def perform(self, n_graphs, need_shuffle=True):
         results = defaultdict(lambda: defaultdict(lambda: list()))
@@ -249,6 +246,6 @@ class RejectCurve:
                     distance = distance_class(edges)
                     best_param = distance.scaler.scale(param_flat)
                     D = distance.get_D(best_param)
-                    fpr, tpr = self._reject_curve(D, nodes, need_shuffle=need_shuffle)
-                    results[column][distance_class.name].append((fpr, tpr))
+                    tpr, fpr = self._reject_curve(D, nodes, need_shuffle=need_shuffle)
+                    results[column][distance_class.name].append((tpr, fpr))
         return ddict2dict(results)
