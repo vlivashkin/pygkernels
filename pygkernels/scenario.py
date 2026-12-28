@@ -86,7 +86,7 @@ class ParallelByGraphs:
         self.scorer = scorer
         self.params_flat = (
             params_flat
-            if type(params_flat) == list or type(params_flat) == np.array
+            if type(params_flat) == list or type(params_flat) == np.ndarray
             else np.linspace(0, 1, params_flat)
         )
         self.progressbar = progressbar
@@ -96,7 +96,7 @@ class ParallelByGraphs:
     def _calc_param(self, param_flat, kernel, estimator, y_true):
         param = kernel.scaler.scale(param_flat)
         K = kernel.get_K(param)
-        y_pred = estimator.fit_predict(K)
+        y_pred = estimator.fit_predict(K, A=kernel.A)
         score = self.scorer(y_true, y_pred)
         return score
 
@@ -139,7 +139,7 @@ class ParallelByGraphs:
             )
             for param_flat, ari in graph_results.items():
                 raw_param_dict[param_flat].append(ari)
-        elif n_jobs > 1:  # parallel
+        elif n_jobs != 1:  # parallel
             if self.progressbar:
                 graphs = tqdm(graphs, desc=kernel_class.name)
             all_graph_results = Parallel(n_jobs=n_jobs)(

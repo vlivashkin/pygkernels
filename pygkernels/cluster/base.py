@@ -24,16 +24,16 @@ class KernelEstimator(BaseEstimator, ClusterMixin, ABC):
         else:
             self.device = device
 
-    def fit(self, K, y=None, sample_weight=None):
-        self.labels_ = self.predict(K)
+    def fit(self, K, y=None, sample_weight=None, A: Optional[np.array] = None):
+        self.labels_ = self.predict(K, A=A)
         return self
 
     @abstractmethod
     def predict(self, K, A: Optional[np.array] = None):
         pass
 
-    def fit_predict(self, X, y=None):
-        self.fit(X, y)
+    def fit_predict(self, X, y=None, A: Optional[np.array] = None):
+        self.fit(X, y, A=A)
         return self.labels_
 
 

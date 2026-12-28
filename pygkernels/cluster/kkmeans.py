@@ -31,8 +31,8 @@ class KMeans_Fouss(KernelEstimator, ABC):
         self.init = init
         self.init_measure = init_measure
 
-    def fit(self, K, y=None, sample_weight=None):
-        self.labels_ = self.predict(K)
+    def fit(self, K, y=None, sample_weight=None, A: Optional[np.array] = None):
+        self.labels_ = self.predict(K, A=A)
         return self
 
     def _init_simple(self, K, init):
