@@ -5,6 +5,7 @@ from itertools import combinations
 from random import shuffle
 
 import numpy as np
+import torch
 from joblib import Parallel, delayed
 from tqdm import tqdm
 
@@ -83,12 +84,11 @@ class ParallelByGraphs:
     """
 
     def __init__(self, scorer, params_flat, progressbar=False, verbose=False, ignore_errors=False):
+        """
+        :param params_flat: number of points from 0 to 1, or a list of them
+        """
         self.scorer = scorer
-        self.params_flat = (
-            params_flat
-            if type(params_flat) == list or type(params_flat) == np.array
-            else np.linspace(0, 1, params_flat)
-        )
+        self.params_flat = np.linspace(0, 1, params_flat) if np.ndim(params_flat) == 0 else np.array(params_flat)
         self.progressbar = progressbar
         self.verbose = verbose
         self.ignore_errors = ignore_errors
@@ -96,7 +96,7 @@ class ParallelByGraphs:
     def _calc_param(self, param_flat, kernel, estimator, y_true):
         param = kernel.scaler.scale(param_flat)
         K = kernel.get_K(param)
-        y_pred = estimator.fit_predict(K)
+        y_pred = estimator.fit_predict(K, A=kernel.A)
         score = self.scorer(y_true, y_pred)
         return score
 
@@ -104,7 +104,7 @@ class ParallelByGraphs:
         if self.ignore_errors:
             try:
                 return func()
-            except Exception or FloatingPointError or np.linalg.LinAlgError as e:
+            except Exception as e:
                 if self.verbose:
                     logging.error(f"{error_prefix}: {e}")
                 return None
@@ -131,7 +131,13 @@ class ParallelByGraphs:
                 graph_results[param_flat] = score
         return graph_results
 
-    def perform(self, estimator_class, kernel_class, graphs, n_classes, n_jobs=1, n_gpu=2):
+    def perform(self, estimator_class, kernel_class, graphs, n_classes, n_jobs=1, n_gpu=None):
+        """
+        :param n_jobs: number of processes, -1 for all processors
+        :param n_gpu: number of GPUs shared by the processes, all available ones by default, 0 to use only processors
+        """
+        if n_gpu is None:
+            n_gpu = torch.cuda.device_count()
         raw_param_dict = defaultdict(list)
         if len(graphs) == 1:  # single graph scenario
             graph_results = self._calc_graph(
@@ -139,7 +145,7 @@ class ParallelByGraphs:
             )
             for param_flat, ari in graph_results.items():
                 raw_param_dict[param_flat].append(ari)
-        elif n_jobs > 1:  # parallel
+        elif n_jobs != 1:  # parallel
             if self.progressbar:
                 graphs = tqdm(graphs, desc=kernel_class.name)
             all_graph_results = Parallel(n_jobs=n_jobs)(
