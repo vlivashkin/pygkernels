@@ -18,7 +18,8 @@ def estimate_mu(graph, partition):
 
 
 def power_law(values, maxval=200):
-    tau = powerlaw.Fit(values, verbose=False).alpha
+    # powerlaw 2 looks for the exponent below 3 by default
+    tau = powerlaw.Fit(values, verbose=False, parameter_ranges={"alpha": [1, None]}).alpha
     if tau > maxval or np.isnan(tau):
         tau = maxval
     return tau
@@ -99,8 +100,9 @@ class LFRGenerator(GraphGenerator):
             self.tau1,
             self.tau2,
             self.mu,
+            # networkx needs exactly one of these two
             average_degree=self.average_degree,
-            min_degree=self.min_degree,
+            min_degree=self.min_degree if self.average_degree is None else None,
             max_degree=self.max_degree,
             min_community=self.min_community,
             max_community=self.max_community,
