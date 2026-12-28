@@ -18,6 +18,6 @@ def nx2np(G: nx.Graph):
 
 
 def np2nx(A: np.ndarray, partition: np.ndarray):
-    G = nx.from_numpy_matrix(A)
+    G = nx.from_numpy_array(A)
     nx.set_node_attributes(G, dict(enumerate(partition)), "community")
     return G

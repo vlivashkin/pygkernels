@@ -27,7 +27,7 @@ class GraphGenerator:
         if seed is not None:
             np.random.seed(seed)
         A, partition = self.generate_graph()
-        G = nx.from_numpy_matrix(A)
+        G = nx.from_numpy_array(A)
         while not nx.is_connected(G):
             components = list(nx.connected_components(G))
             print(f"not connected! {len(components)} components")
