@@ -83,22 +83,3 @@ def normalize_kernel(K: np.array):
     if max_centered <= n * np.finfo(np.float64).eps:  # all distances are zero, the rest is rounding
         return np.zeros_like(K), 1.0
     return K / max_centered, max_value * max_centered
-
-
-def torch_func(func):
-    def wrapper(*args, **kwargs):
-        with torch.no_grad():
-            args = [
-                torch.from_numpy(x).float().to(kwargs["device"])
-                if type(x) in [np.ndarray, np.memmap] and x.dtype in [np.float32, np.float64]
-                else x
-                for x in args
-            ]
-            results = func(*args, **kwargs)
-            if type(results) == tuple:
-                results = tuple(x.cpu().numpy() if type(x) == torch.Tensor else x for x in results)
-            else:
-                results = results.cpu().numpy() if type(results) == torch.Tensor else results
-        return results
-
-    return wrapper
