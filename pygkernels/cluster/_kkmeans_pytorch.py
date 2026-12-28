@@ -98,7 +98,8 @@ def iterative_predict(K, h, max_iter: int, eps: float, A, device):
     nn = U.sum(dim=0, keepdim=True)
     if torch.any(nn == 0):  # bad start, rerun
         inertia = _inertia(h, e, K, l)
-        return l, inertia, False
+        modularity = _modularity(A, l) if A is not None else None
+        return l, inertia, modularity, False
     h = (U / nn).transpose(0, 1)
     nn = nn.squeeze()
 
@@ -130,4 +131,4 @@ def iterative_predict(K, h, max_iter: int, eps: float, A, device):
 
     inertia = _inertia(h, e, K, labels)
     modularity = _modularity(A, labels) if A is not None else None
-    return labels, inertia, modularity, ~np.isnan(inertia)
+    return labels, inertia, modularity, ~torch.isnan(inertia)
