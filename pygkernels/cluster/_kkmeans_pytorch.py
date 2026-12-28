@@ -4,11 +4,6 @@ import torch
 from pygkernels.cluster.base import torch_func
 
 
-def _hKh(hk, ei, K):
-    hk_ei = hk - ei
-    return torch.einsum("i,ij,j->", [hk_ei, K, hk_ei])
-
-
 def _inertia(h, e, K, labels):
     """
     Sum over nodes of (h_c - e_i)^T K (h_c - e_i), where c is the cluster of node i
@@ -101,9 +96,10 @@ def iterative_predict(K, h, max_iter: int, eps: float, A, device):
     nn = U.sum(dim=0, keepdim=True)
     if torch.any(nn == 0):  # bad start, rerun
         inertia = _inertia(h, e, K, l)
-        return l, inertia, False
+        modularity = _modularity(A, l) if A is not None else None
+        return l, inertia, modularity, False
     h = (U / nn).transpose(0, 1)
-    nn = nn.squeeze()
+    nn = nn.squeeze(0)
 
     # iterative steps
     labels = l.clone()
@@ -111,20 +107,20 @@ def iterative_predict(K, h, max_iter: int, eps: float, A, device):
         node_order = np.array(list(range(n)))
         np.random.shuffle(node_order)
         for i in node_order:  # for each node
+            own = l[i].item()
+            if nn[own] == 1:  # the move would leave an empty cluster
+                continue
             h_ei = h - e[i][None]
-            ΔJ1 = nn / (nn + 1 + eps) * torch.einsum("ki,ij,kj->k", [h_ei, K, h_ei])
+            distances = torch.einsum("ki,ij,kj->k", [h_ei, K, h_ei])
+            ΔJ1 = nn / (nn + 1 + eps) * distances
+            ΔJ1[own] = np.inf  # the node is there already
             ΔJ1, k_star = ΔJ1.min(dim=0)
-            ΔJ2 = nn[l[i]] / (nn[l[i]] - 1 + eps) * _hKh(h[l[i]], e[i], K)
-            minΔJ = ΔJ1 - ΔJ2
-            if minΔJ < 0 and l[i] != k_star:
-                if nn[l[i]] == 1:  # it will cause empty cluster! exit with success=False
-                    inertia = _inertia(h, e, K, labels)
-                    modularity = _modularity(A, labels) if A is not None else None
-                    return labels, inertia, modularity, False
-                h[l[i]] = 1.0 / (nn[l[i]] - 1 + eps) * (nn[l[i]] * h[l[i]] - e[i])
+            ΔJ2 = nn[own] / (nn[own] - 1 + eps) * distances[own]
+            if ΔJ1 - ΔJ2 < 0:
+                h[own] = 1.0 / (nn[own] - 1 + eps) * (nn[own] * h[own] - e[i])
                 h[k_star] = 1.0 / (nn[k_star] + 1 + eps) * (nn[k_star] * h[k_star] + e[i])
-                U[i, l[i]], U[i, k_star] = 0, 1
-                nn[l[i]], nn[k_star] = nn[l[i]] - 1, nn[k_star] + 1
+                U[i, own], U[i, k_star] = 0, 1
+                nn[own], nn[k_star] = nn[own] - 1, nn[k_star] + 1
                 l[i] = k_star
 
         if torch.all(labels == l):  # early stop
@@ -133,4 +129,4 @@ def iterative_predict(K, h, max_iter: int, eps: float, A, device):
 
     inertia = _inertia(h, e, K, labels)
     modularity = _modularity(A, labels) if A is not None else None
-    return labels, inertia, modularity, ~np.isnan(inertia)
+    return labels, inertia, modularity, torch.isfinite(inertia).item()
