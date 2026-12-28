@@ -3,7 +3,7 @@ import unittest
 import networkx as nx
 import numpy as np
 
-from pygkernels.data import LFRGenerator, StochasticBlockModel
+from pygkernels.data import Datasets, LFRGenerator, StochasticBlockModel
 
 
 class TestLFR(unittest.TestCase):
@@ -12,6 +12,12 @@ class TestLFR(unittest.TestCase):
     def test_seed(self):
         (A, _), (B, _) = self.model.generate_connected_graph(seed=1), self.model.generate_connected_graph(seed=1)
         self.assertTrue(np.array_equal(A, B))
+
+    def test_generate_graph_like(self):
+        (A, partition), info = Datasets()["news_2cl1_0.1"]
+        generator = LFRGenerator.params_from_adj_matrix(A, partition)
+        self.assertAlmostEqual(generator.tau1, 9.901, places=3)
+        self.assertEqual(generator.generate_graph(seed=0)[0].shape, A.shape)
 
 
 class TestConnectedGraph(unittest.TestCase):
