@@ -233,7 +233,7 @@ class RejectCurve:
                 increment = 0, 1
             tpr.append(tpr[-1] + increment[0])
             fpr.append(fpr[-1] + increment[1])
-        return np.array(fpr, dtype=np.float) / fpr[-1], np.array(tpr, dtype=np.float) / tpr[-1]
+        return np.array(fpr, dtype=float) / fpr[-1], np.array(tpr, dtype=float) / tpr[-1]
 
     def perform(self, n_graphs, need_shuffle=True):
         results = defaultdict(lambda: defaultdict(lambda: list()))

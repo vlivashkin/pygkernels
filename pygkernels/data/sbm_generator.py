@@ -27,7 +27,7 @@ class StochasticBlockModel(GraphGenerator):
             softmax = lambda x, beta: np.exp(beta * x) / np.sum(np.exp(beta * x), axis=0)
             self.cluster_sizes = (
                 [1] * self.k + (self.n - self.k) * softmax(np.arange(self.k)[::-1], beta=balance)
-            ).astype(np.int)
+            ).astype(int)
             cluster_sizes_str = f"balance={balance:.2f}"
         elif cluster_sizes is not None:
             assert len(cluster_sizes) == n_classes

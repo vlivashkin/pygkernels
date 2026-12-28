@@ -1,8 +1,8 @@
+import warnings
 from abc import ABC
 
 import numpy as np
 import numpy.matlib
-from numpy import warnings
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.measure import scaler

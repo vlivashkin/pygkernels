@@ -35,8 +35,8 @@ class SP_D(Distance):
     name, _default_scaler = "SP", scaler.Linear
 
     def get_D(self, param):
-        with np.errstate(divide="ignore", invalid="ignore"):
-            A = np.divide(1.0, self.A, where=lambda x: x != 0)
+        A = np.full(self.A.shape, np.inf)
+        np.divide(1.0, self.A, out=A, where=self.A != 0)
         return np.array(shortest_path(A, directed=False), dtype=np.float64)
 
 
@@ -139,7 +139,7 @@ class _RSP_like(Distance, ABC):
         # can't explain why beta being floating-point is related to the
         # problem. Anyway, this also converts in case it was a matrix, or
         # was sparse.
-        A = np.array(A, dtype=np.float)
+        A = np.array(A, dtype=float)
 
         A[A < eps] = 0.0
         self.n, m = A.shape
@@ -180,7 +180,7 @@ class RSP_D(_RSP_like):
 
         indx = (numerator > 0) & (Z > 0)
         D_nonabs[indx] = numerator[indx] / Z[indx]
-        D_nonabs[~indx] = np.infty
+        D_nonabs[~indx] = np.inf
         # D_nonabs above actually gives the expected costs of non-hitting paths
         # from i to j.
 
@@ -191,7 +191,7 @@ class RSP_D(_RSP_like):
         diag_D = np.dot(self.onesT, np.diag(D_nonabs).reshape((1, self.n)))
         indx = ~np.isinf(diag_D)
         C_RSP[indx] = D_nonabs[indx] - diag_D[indx]
-        C_RSP[~indx] = np.infty
+        C_RSP[~indx] = np.inf
 
         # symmetrization
         D_RSP = 0.5 * (C_RSP + C_RSP.T)
