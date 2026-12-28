@@ -97,6 +97,9 @@ class KMeans_Fouss(KernelEstimator, ABC):
     def predict(self, K, explicit=False, A: Optional[np.array] = None):
         if A is not None:
             A = A.astype(np.float32)
+        if np.all(np.isfinite(K)):
+            # the same distances; without it float32 loses them if K has a big constant part, as logDF has
+            K = K - K.mean(axis=0) - K.mean(axis=1, keepdims=True) + K.mean()
 
         inits, best_labels, best_quality = [], None, np.inf
         init_names = self.INIT_NAMES if self.init == "any" else [self.init]

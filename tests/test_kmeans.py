@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from pygkernels.cluster import _kkmeans_pytorch as backend
+from pygkernels.cluster import _kkmeans_pytorch as backend, KKMeans
 
 
 class TestKMeans(unittest.TestCase):
@@ -24,6 +24,13 @@ class TestKMeans(unittest.TestCase):
             first, second = backend.kmeanspp(X @ X.T, 2, device="cpu").argmax(axis=1)
             counts[second] += first == 0
         np.testing.assert_allclose(counts / counts.sum(), np.array([0, 1, 9, 1]) / 11, atol=0.02)
+
+    def test_big_constant(self):
+        """A constant added to the kernel does not change the distances"""
+        X = np.random.RandomState(0).normal(size=(40, 2)) + np.repeat([[0], [3]], 20, axis=0)
+        estimator = KKMeans(2, init="any", init_measure="inertia", device="cpu")
+        for x, y in zip(estimator.predict(X @ X.T, explicit=True), estimator.predict(X @ X.T + 1e8, explicit=True)):
+            self.assertEqual(x["labels"].tolist(), y["labels"].tolist())
 
 
 if __name__ == "__main__":
