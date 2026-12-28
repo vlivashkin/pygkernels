@@ -1,6 +1,6 @@
 import os
 import subprocess
-import uuid
+import tempfile
 from abc import abstractmethod, ABC
 from os.path import join as pj
 from typing import Optional
@@ -41,9 +41,9 @@ class REstimatorWrapper(KernelEstimator, ABC):
     RSCRIPT_ROOT_PATH = pj(os.path.dirname(os.path.abspath(__file__)), "r")
 
     def _predict(self, K, script_name):
-        temp_name = f"{uuid.uuid4()}.csv"
-        np.savetxt(temp_name, K, delimiter=",")
-        try:
+        with tempfile.TemporaryDirectory() as folder:
+            temp_name = pj(folder, "kernel.csv")
+            np.savetxt(temp_name, K, delimiter=",")
             subprocess.check_output(
                 [
                     "Rscript",
@@ -54,11 +54,7 @@ class REstimatorWrapper(KernelEstimator, ABC):
                 ],
                 timeout=60,
             )
-            result = list(pd.read_csv(temp_name + "_result.csv")["x"])
-        finally:
-            os.remove(temp_name)
-            os.remove(temp_name + "_result.csv")
-        return result
+            return list(pd.read_csv(temp_name + "_result.csv")["x"])
 
 
 def normalize_kernel(K: np.array):
