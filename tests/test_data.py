@@ -1,3 +1,4 @@
+import copy
 import unittest
 
 import networkx as nx
@@ -100,6 +101,30 @@ class TestLFR(unittest.TestCase):
         for seed in range(5):
             A, _ = self.model.generate_graph(seed)
             self.assertEqual(np.trace(A), 0)
+
+
+class TestDatasets(unittest.TestCase):
+    def test_labels_match_info(self):
+        """Class i has info["S"][i] nodes and edge probabilities info["P"][i]"""
+        datasets = Datasets()
+        for name in ("karate", "dolphins", "polbooks", "football", "cora_EC", "eurosis", "sp_school_day_1"):
+            (A, partition), info = datasets[name]
+            self.assertEqual(np.bincount(partition).tolist(), info["S"].tolist(), name)
+            classes = np.eye(info["k"])[partition]
+            n_edges = classes.T @ A @ classes
+            n_pairs = np.outer(info["S"], info["S"]) - np.diag(info["S"])
+            np.testing.assert_allclose(n_edges / n_pairs, info["P"], err_msg=name)
+
+    def test_attributes(self):
+        datasets = Datasets()
+        self.assertEqual(datasets.karate[1]["n"], 34)
+        self.assertFalse(hasattr(datasets, "no_such_dataset"))
+        self.assertEqual(copy.copy(datasets).karate[1]["n"], 34)
+
+    def test_star_import(self):
+        namespace = {}
+        exec("from pygkernels.data import *", namespace)
+        self.assertIn("Datasets", namespace)
 
 
 if __name__ == "__main__":
