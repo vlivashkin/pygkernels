@@ -40,9 +40,9 @@ class TestKMeansPlusPlus(unittest.TestCase):
     def _second_centroid_frequencies(self, X, n_trials=20000):
         """How often every node is chosen as the second centroid, given that node 0 is the first"""
         counts = np.zeros(len(X))
-        for seed in range(n_trials):
-            np.random.seed(seed)
-            first, second = backend.kmeanspp(X @ X.T, 2, device="cpu").argmax(axis=1)
+        random_state = np.random.RandomState(0)
+        for _ in range(n_trials):
+            first, second = backend.kmeanspp(X @ X.T, 2, random_state, device="cpu").argmax(axis=1)
             counts[second] += first == 0
         return counts / counts.sum()
 
@@ -84,7 +84,7 @@ class TestFailedRuns(unittest.TestCase):
     class Scripted(KKMeans):
         """Returns prepared results instead of clustering"""
 
-        def _predict_once(self, K, init, A=None):
+        def _predict_once(self, K, init, random_state, A=None):
             return self.results.pop(0)
 
     def test_failed_trial_is_not_chosen(self):
@@ -118,6 +118,31 @@ class TestFailedRuns(unittest.TestCase):
             estimator.predict(np.eye(4))
         self.assertEqual(len(estimator.fit(np.eye(4), A=A).labels_), 4)
         self.assertEqual(len(estimator.fit_predict(np.eye(4), A=A)), 4)
+
+
+class TestRandomState(unittest.TestCase):
+    def setUp(self):
+        self.K = two_blobs(distance=1.0)[1]
+
+    def _labels(self, estimator_class, init, random_state):
+        estimator = estimator_class(
+            n_clusters=5, n_init=1, init=init, init_measure="inertia", device="cpu", random_state=random_state
+        )
+        return estimator.predict(self.K).tolist()
+
+    def test_global_state_is_not_touched(self):
+        for estimator_class in (KKMeans, KKMeans_iterative):
+            for init in ("one", "all", "k-means++"):
+                np.random.seed(0)
+                expected = np.random.random()
+                np.random.seed(0)
+                labels = self._labels(estimator_class, init, 42)
+                self.assertEqual(np.random.random(), expected)
+                self.assertEqual(self._labels(estimator_class, init, 42), labels)
+
+    def test_none(self):
+        results = [self._labels(KKMeans, "one", None) for _ in range(5)]
+        self.assertGreater(len(set(map(tuple, results))), 1)
 
 
 if __name__ == "__main__":
