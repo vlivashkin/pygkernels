@@ -1,5 +1,6 @@
 import json
 import os
+from collections import Counter
 from typing import List
 
 import networkx as nx
@@ -67,8 +68,11 @@ class Datasets:
 
     @staticmethod
     def simplify_partition(partition: List):
-        class_mapping = dict([(y, x) for x, y in enumerate(set(partition))])
-        return np.array([class_mapping[x] for x in partition], dtype=np.uint8)
+        """
+        Number the classes from the biggest one to the smallest, in the same order as in stat.json
+        """
+        class_mapping = dict([(y, x) for x, (y, _) in enumerate(Counter(partition).most_common())])
+        return np.array([class_mapping[x] for x in partition], dtype=np.int64)
 
     def _read_gml(self, name, rel_path):
         fpath = f"{self.datasets_root}/{rel_path}"
@@ -104,4 +108,6 @@ class Datasets:
         return self._loaded_datasets[name]
 
     def __getattr__(self, name):
+        if name.startswith("_") or name not in self._paths:
+            raise AttributeError(f"no dataset {name}")
         return self[name]
