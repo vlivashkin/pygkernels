@@ -13,15 +13,14 @@ class Kernel(ABC):
     name, _default_scaler = None, None
     _parent_distance_class, _parent_kernel_class = None, None
 
-    def __init__(self, A: np.ndarray, **parent_params):
+    def __init__(self, A: np.ndarray):
         assert not (self._parent_distance_class and self._parent_kernel_class)
-        assert not parent_params or self._parent_distance_class or self._parent_kernel_class
         if self._parent_distance_class:
             self._parent_kernel = None
-            self._parent_distance = self._parent_distance_class(A, **parent_params)
+            self._parent_distance = self._parent_distance_class(A)
             self._default_scaler = self._parent_distance._default_scaler
         elif self._parent_kernel_class:
-            self._parent_kernel = self._parent_kernel_class(A, **parent_params)
+            self._parent_kernel = self._parent_kernel_class(A)
             self._parent_distance = None
             self._default_scaler = self._parent_kernel._default_scaler
         self.scaler: scaler.Scaler = self._default_scaler(A)
@@ -105,6 +104,20 @@ class For_H(Kernel):
         """
         size = self.A.shape[0]
         return np.linalg.inv(np.eye(size) + t * h.get_L(self.A))
+
+
+class Abs_H(For_H):
+    """
+    Absorption kernel, a walk is absorbed in every node with rate t. It is For with 1/t instead of t
+    """
+
+    name, _default_scaler = "Abs", scaler.FractionReciprocal
+
+    def get_K(self, t):
+        """
+        H = (tI + L)^{-1}
+        """
+        return super().get_K(1 / t) / t
 
 
 class Comm_H(SpectralKernel):
@@ -278,24 +291,3 @@ class DF_H(SpectralKernel):
             tA_k = tA_k.dot(tA)
             K += tA_k / self.dfac[i]
         return K
-
-
-class Abs_H(Kernel):
-    name, _default_scaler = "Abs", scaler.Fraction
-
-    def __init__(self, A: np.ndarray, rates=None):
-        """
-        :param rates: absorption rates of the nodes, positive. By default they are equal
-        """
-        super().__init__(A)
-        self.L = h.get_L(A.astype(np.float64))
-        self.rates = np.ones(len(A)) if rates is None else np.asarray(rates, dtype=np.float64)
-        assert self.rates.shape == (len(A),) and np.all(self.rates > 0)
-
-    def get_K(self, t):
-        """
-        H = (tR + L)^{-1}, R = Diag(rates)
-        """
-        if t == 0:
-            return np.linalg.pinv(self.L, rtol=None)  # the limit of the distances
-        return np.linalg.inv(t * np.diag(self.rates) + self.L)
