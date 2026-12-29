@@ -64,6 +64,7 @@ estimator = KKMeans(n_clusters=2)
 K = logComm_H(A).get_K(param=0.1)
 partition = estimator.predict(K, A=A)
 ```
+k-means runs several times and keeps the partition with the highest modularity. If edges between the clusters may be denser than inside them, use `KKMeans(n_clusters=2, init_measure="likelihood")`.
 
 #### Grid search measure parameters:
 ```python

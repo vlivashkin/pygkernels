@@ -6,6 +6,7 @@ import numpy as np
 
 from pygkernels.cluster import _kkmeans_pytorch as _backend
 from pygkernels.cluster.base import KernelEstimator
+from pygkernels.score import likelihood
 
 
 class KMeans_Fouss(KernelEstimator, ABC):
@@ -62,11 +63,13 @@ class KMeans_Fouss(KernelEstimator, ABC):
             raise NotImplementedError()
         return h
 
-    def _choose_measure_to_detect_best_trial(self, inertia, modularity):
+    def _choose_measure_to_detect_best_trial(self, inertia, modularity, labels, A):
         if self.init_measure == "inertia":
             quality = -inertia
         elif self.init_measure == "modularity":
             quality = modularity
+        elif self.init_measure == "likelihood":  # finds sparse clusters as well as dense ones
+            quality = likelihood(A, labels)
         else:
             raise NotImplementedError(f"wrong init_measure: {self.init_measure}")
         return quality
@@ -79,7 +82,7 @@ class KMeans_Fouss(KernelEstimator, ABC):
                 K = K.astype(np.float64)
                 labels, inertia, modularity, success = self._predict_once(K, init, A=A)
                 if success:
-                    quality = self._choose_measure_to_detect_best_trial(inertia, modularity)
+                    quality = self._choose_measure_to_detect_best_trial(inertia, modularity, labels, A)
                     return labels, quality, inertia, modularity
             except Exception or ValueError or FloatingPointError or np.linalg.LinAlgError as e:
                 print(f"trial: {e}")
@@ -96,6 +99,8 @@ class KMeans_Fouss(KernelEstimator, ABC):
     def predict(self, K, explicit=False, A: Optional[np.array] = None):
         if A is not None:
             A = A.astype(np.float32)
+        elif self.init_measure == "likelihood":
+            raise ValueError("init_measure='likelihood' needs the adjacency matrix A")
         scale = 1.0
         if np.all(np.isfinite(K)):
             # the same distances; without it float32 loses them if K has a big constant part, as logDF has

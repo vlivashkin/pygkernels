@@ -54,6 +54,18 @@ class TestKMeans(unittest.TestCase):
         estimator._predict_once = lambda K, init, A=None: results.pop(0)
         self.assertEqual(estimator.predict(np.eye(4)).tolist(), good.tolist())
 
+    def test_choice_of_trial(self):
+        """In a bipartite graph the two sides are the clusters: the lowest modularity, the highest likelihood"""
+        A = np.array([[0, 0, 1, 1], [0, 0, 1, 1], [1, 1, 0, 0], [1, 1, 0, 0]])
+        sides, other = np.array([0, 0, 1, 1]), np.array([0, 1, 0, 1])
+        for init_measure, expected in (("modularity", other), ("likelihood", sides)):
+            results = [(sides, 1.0, -0.5, True), (other, 1.0, 0.0, True)]
+            estimator = KKMeans(2, n_init=2, init_measure=init_measure, device="cpu")
+            estimator._predict_once = lambda K, init, A=None: results.pop(0)
+            self.assertEqual(estimator.predict(np.eye(4), A=A).tolist(), expected.tolist())
+        with self.assertRaises(ValueError):
+            KKMeans(2, init_measure="likelihood", device="cpu").predict(np.eye(4))
+
     def test_distances(self):
         h, K = torch.rand(3, 20, dtype=torch.float64), torch.rand(20, 20, dtype=torch.float64)
         h_e = h[:, None] - torch.eye(20, dtype=torch.float64)[None]
