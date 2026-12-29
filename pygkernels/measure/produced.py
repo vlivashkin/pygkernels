@@ -158,7 +158,7 @@ class Abs_D(Distance):
     name, _parent_kernel_class = "Abs", kernel.Abs_H
 
 
-class logAbs_D(Distance):  # logPPR with alpha = 1 - t
+class logAbs_D(Distance):
     name, _parent_kernel_class = "logAbs", logAbs_H
 
 

@@ -128,7 +128,8 @@ __all__ = [
     "kernels",
 ]
 
-# Every measure once: logModifPPR and logAbs are the same as logPPR, logHeatPR is the same as logNHeat.
+# Every measure once: logModifPPR is the same as logPPR, logHeatPR is the same as logNHeat, Abs and logAbs with equal
+# rates are the same as For and logFor.
 # FE is logPPR on graphs without weights, but not on graphs with weights, so it stays
 distances: List[Type[Distance]] = [
     Katz_D,
@@ -151,7 +152,6 @@ distances: List[Type[Distance]] = [
     HeatPR_D,
     DF_D,
     logDF_D,
-    Abs_D,
     SPCT_D,
 ]
 kernels: List[Type[Kernel]] = [
@@ -175,6 +175,5 @@ kernels: List[Type[Kernel]] = [
     HeatPR_H,
     DF_H,
     logDF_H,
-    Abs_H,
     SPCT_H,
 ]

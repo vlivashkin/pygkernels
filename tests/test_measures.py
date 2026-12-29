@@ -7,7 +7,8 @@ from pygkernels.data import Samples, StochasticBlockModel
 from pygkernels.cluster import KKMeans
 from pygkernels.cluster.kward import KWard
 from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels, logComm_H
-from pygkernels.measure import logAbs_D, logPPR_D, logPPR_H, logModifPPR_D, logModifPPR_H
+from pygkernels.measure import Abs_D, For_H, logAbs_D, logFor_D
+from pygkernels.measure import logPPR_D, logPPR_H, logModifPPR_D, logModifPPR_H
 from pygkernels.measure import logNHeat_D, logNHeat_H, logHeatPR_D, logHeatPR_H
 
 
@@ -54,6 +55,30 @@ class TestMeasures(unittest.TestCase):
                 np.testing.assert_allclose(D, h.K_to_D(log(t)), atol=1e-12)
                 del kernel.SMALL
 
+    def test_absorption(self):
+        """
+        A walk goes along an edge with rate a_ij and is absorbed in a node with rate t * rates[i]. K_ij is the mean time
+        in j, so K_ij * t * rates[j] is the probability to be absorbed in j
+        """
+        A, t, rates = np.array([[0.0, 2.0], [2.0, 0.0]]), 0.5, np.array([2.0, 6.0])  # it leaves at 1 and 3
+        P = Abs_H(A, rates=rates).get_K(t) * t * rates
+        np.testing.assert_allclose(P, [[5 / 11, 6 / 11], [2 / 11, 9 / 11]], atol=1e-12)
+
+        A, _ = StochasticBlockModel(60, 3, p_in=0.4, p_out=0.1).generate_connected_graph(0)
+        rates = np.random.default_rng(0).uniform(0.1, 5, len(A))
+        for t in (0.01, 1, 100):
+            P = Abs_H(A, rates=rates).get_K(t) * t * rates
+            self.assertTrue(np.all(P > 0))
+            np.testing.assert_allclose(P.sum(axis=1), 1, atol=1e-10)
+
+    def test_absorption_rates_reach_all_versions(self):
+        A, rates = Samples.diploma_matrix, np.arange(1, len(Samples.diploma_matrix) + 1)
+        K = Abs_H(A, rates=rates).get_K(0.5)
+        np.testing.assert_allclose(Abs_D(A, rates=rates).get_D(0.5), h.K_to_D(K), atol=1e-12)
+        np.testing.assert_allclose(logAbs_D(A, rates=rates).get_D(0.5), h.K_to_D(np.log(K)), atol=1e-12)
+        for wrong in (rates[:-1], -rates):
+            self.assertRaises(AssertionError, Abs_H, A, rates=wrong)
+
     def test_fe_keeps_numpy_settings(self):
         before = np.geterr()
         FE_D(Samples.diploma_matrix).get_D(1.0)
@@ -78,7 +103,15 @@ class TestSameMeasures(unittest.TestCase):
                 D = logPPR_D(A).get_D(alpha)
                 np.testing.assert_allclose(logModifPPR_D(A).get_D(alpha), D, atol=1e-10)
                 np.testing.assert_allclose(h.K_to_D(logModifPPR_H(A).get_K(alpha)), D, atol=1e-10)
-                np.testing.assert_allclose(logAbs_D(A).get_D(1 - alpha), D, atol=1e-10)
+
+    def test_absorption(self):
+        """Equal rates give the forest kernel, rates equal to the degrees give modified PageRank"""
+        for A in (self.A, self.A_weighted):
+            for t in (0.1, 1, 10):
+                np.testing.assert_allclose(t * Abs_H(A).get_K(t), For_H(A).get_K(1 / t), atol=1e-10)
+                np.testing.assert_allclose(logAbs_D(A).get_D(t), logFor_D(A).get_D(1 / t), atol=1e-10)
+                D = logPPR_D(A).get_D(1 / (1 + t))
+                np.testing.assert_allclose(logAbs_D(A, rates=A.sum(axis=0)).get_D(t), D, atol=1e-10)
 
     def test_logNHeat(self):
         for A in (self.A, self.A_weighted):
@@ -102,7 +135,7 @@ class TestSameMeasures(unittest.TestCase):
 
     def test_lists(self):
         for measures in (distances, kernels):
-            self.assertFalse({"logModifPPR", "logAbs", "logHeatPR"} & set(x.name for x in measures))
+            self.assertFalse({"logModifPPR", "logHeatPR", "Abs", "logAbs"} & set(x.name for x in measures))
 
 
 if __name__ == "__main__":
