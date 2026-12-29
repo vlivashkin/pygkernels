@@ -1,7 +1,7 @@
 from sklearn.utils import deprecated
 
 from pygkernels.measure import scaler, kernel, distance
-from pygkernels.measure.distance import Distance, SP_D, CT_D
+from pygkernels.measure.distance import Distance
 from pygkernels.measure.kernel import Kernel, CT_H
 
 
@@ -53,17 +53,7 @@ class logAbs_H(Kernel):
 
 # DISTANCES (distances derived from kernels)
 class SPCT_D(Distance):
-    name, _default_scaler = "SP-CT", scaler.Linear
-
-    def __init__(self, A):
-        super().__init__(A)
-
-        self.D_SP = SP_D(A).get_D(-1)
-        self.D_CT = 2 * CT_D(A).get_D(-1)
-
-    def get_D(self, lmbda):
-        # when lambda = 0 this is CT, when lambda = 1 this is SP
-        return lmbda * self.D_SP + (1.0 - lmbda) * self.D_CT
+    name, _parent_kernel_class = "SP-CT", SPCT_H
 
 
 class Katz_D(Distance):
@@ -149,10 +139,6 @@ class logAbs_D(Distance):
 # K KERNELS (kernels derived from distances)
 class SP_K(Kernel):
     name, _parent_distance_class = "SP K", distance.SP_D
-
-
-class SPCT_K(Kernel):
-    name, _parent_distance_class = "SP-CT K", SPCT_D
 
 
 @deprecated()

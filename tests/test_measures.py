@@ -114,6 +114,16 @@ class TestSameMeasures(unittest.TestCase):
             D = beta * FE_D(A).get_D(beta)
             self.assertEqual(np.allclose(D, logPPR_D(A).get_D(np.exp(-beta)), atol=1e-10), same)
 
+    def test_kernel_and_distance(self):
+        """The kernel and the distance of a measure are the same measure at every point of the grid"""
+        for distance, kernel in zip(distances, kernels):
+            distance, kernel = distance(self.A_weighted), kernel(self.A_weighted)
+            for x in (0.1, 0.5, 0.9):
+                D1 = distance.get_D(distance.scaler.scale(x)) ** (1 / (distance.power or 1))
+                D2 = h.K_to_D(kernel.get_K(kernel.scaler.scale(x)))
+                D1, D2 = D1 / np.linalg.norm(D1), D2 / np.linalg.norm(D2)
+                np.testing.assert_allclose(D1, D2, atol=1e-10, err_msg=f"{distance.name} and {kernel.name}")
+
     def test_same_clusters(self):
         for one, another in ((logPPR_H, ModifPPR_H), (logNHeat_H, HeatPR_H)):
             K1, K2 = one(self.A).get_K(0.8), another(self.A).get_logK(0.8)
