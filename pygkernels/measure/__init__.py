@@ -34,9 +34,7 @@ from .produced import (
     PPR_D,
     logPPR_D,
     ModifPPR_D,
-    logModifPPR_D,
     HeatPR_D,
-    logHeatPR_D,
     SPCT_H,
     logKatz_H,
     logFor_H,
@@ -44,8 +42,6 @@ from .produced import (
     logHeat_H,
     logNHeat_H,
     logPPR_H,
-    logModifPPR_H,
-    logHeatPR_H,
     SP_K,
     RSP_K,
     FE_K,
@@ -84,9 +80,7 @@ __all__ = [
     "PPR_D",
     "logPPR_D",
     "ModifPPR_D",
-    "logModifPPR_D",
     "HeatPR_D",
-    "logHeatPR_D",
     "DF_D",
     "logDF_D",
     "Abs_D",
@@ -109,9 +103,7 @@ __all__ = [
     "PPR_H",
     "logPPR_H",
     "ModifPPR_H",
-    "logModifPPR_H",
     "HeatPR_H",
-    "logHeatPR_H",
     "DF_H",
     "logDF_H",
     "Abs_H",
@@ -128,9 +120,8 @@ __all__ = [
     "kernels",
 ]
 
-# Every measure once: logModifPPR is the same as logPPR, logHeatPR is the same as logNHeat, Abs and logAbs are the
-# same as For and logFor.
-# FE is logPPR on graphs without weights, but not on graphs with weights, so it stays
+# All measures, each of them once. Abs and logAbs are not here, they are For and logFor with another parameter.
+# FE is logPPR on graphs without weights, but not on graphs with weights, so it is here
 distances: List[Type[Distance]] = [
     Katz_D,
     logKatz_D,
