@@ -134,16 +134,16 @@ class ModifPPR_D(Distance):
     name, _parent_kernel_class = "ModifPPR", kernel.ModifPPR_H
 
 
-class logModifPPR_D(Distance):
-    name, _parent_kernel_class = "logModifPPR", logModifPPR_H
+class logModifPPR_D(logPPR_D):  # the same distances: log(K) differs by log(d_j) only
+    name = "logModifPPR"
 
 
 class HeatPR_D(Distance):
     name, _parent_kernel_class = "HeatPR", kernel.HeatPR_H
 
 
-class logHeatPR_D(Distance):
-    name, _parent_kernel_class = "logHeatPR", logHeatPR_H
+class logHeatPR_D(logNHeat_D):  # the same distances: log(K) differs by log(d_j / d_i) / 2 only
+    name = "logHeatPR"
 
 
 class DF_D(Distance):
@@ -158,7 +158,7 @@ class Abs_D(Distance):
     name, _parent_kernel_class = "Abs", kernel.Abs_H
 
 
-class logAbs_D(Distance):
+class logAbs_D(Distance):  # logPPR with alpha = 1 - t
     name, _parent_kernel_class = "logAbs", logAbs_H
 
 
