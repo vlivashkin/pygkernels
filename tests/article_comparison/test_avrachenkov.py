@@ -26,9 +26,10 @@ from pygkernels.measure import (
     logHeat_H,
     logFor_H,
     logPPR_H,
-    logModifPPR_H,
     logNHeat_H,
-    logHeatPR_H,
+    ModifPPR_H,
+    HeatPR_H,
+    Kernel,
 )
 from pygkernels.score import FC
 from tests.article_comparison._kernel_rubanov import (
@@ -40,6 +41,14 @@ from tests.article_comparison._kernel_rubanov import (
     logModifPPR_R,
     logHeatPR_R,
 )
+
+
+class logModifPPR(Kernel):  # the distances of logPPR, but spectral clustering takes the matrix
+    name, _parent_kernel_class = "logModifPPR", ModifPPR_H
+
+
+class logHeatPR(Kernel):  # the distances of logNHeat
+    name, _parent_kernel_class = "logHeatPR", HeatPR_H
 
 
 class TestNewMeasuresEqualuty(unittest.TestCase):
@@ -94,7 +103,7 @@ class TestNewMeasuresEqualuty(unittest.TestCase):
             )
 
     def test_logModifPPR(self):
-        logppr = logModifPPR_H(self.graph)
+        logppr = logModifPPR(self.graph)
         ppr_rubanov = logModifPPR_R(self.graph)
         for param in scaler.Linear().scale_list(np.linspace(0.0, 0.9, 50)[1:-1]):
             self.assertTrue(
@@ -103,7 +112,7 @@ class TestNewMeasuresEqualuty(unittest.TestCase):
             )
 
     def test_logHeatPPR(self):
-        logppr = logHeatPR_H(self.graph)
+        logppr = logHeatPR(self.graph)
         ppr_rubanov = logHeatPR_R(self.graph)
         for param in scaler.Fraction().scale_list(np.linspace(0.0, 0.7, 50)[1:-1]):
             self.assertTrue(
@@ -192,10 +201,10 @@ class BalancedModel(TestCompetition):
         self._compare(logPPR_H, params=np.linspace(0, 1, 21)[1:-1], error_true=0.0073)
 
     def test_logModifPPR(self):
-        self._compare(logModifPPR_H, params=np.linspace(0, 1, 21)[1:-1], error_true=0.0072)
+        self._compare(logModifPPR, params=np.linspace(0, 1, 21)[1:-1], error_true=0.0072)
 
     def test_logHeatPR(self):
-        self._compare(logHeatPR_H, params=np.linspace(0, 20, 21)[1:-1], error_true=0.0074)
+        self._compare(logHeatPR, params=np.linspace(0, 20, 21)[1:-1], error_true=0.0074)
 
 
 class TestUnbalancedModel(TestCompetition):
@@ -227,10 +236,10 @@ class TestUnbalancedModel(TestCompetition):
         self._compare(logPPR_H, params=np.linspace(0, 1, 21)[1:-1], error_true=0.021)
 
     def test_logModifPPR(self):
-        self._compare(logModifPPR_H, params=np.linspace(0, 1, 21)[1:-1], error_true=0.022)
+        self._compare(logModifPPR, params=np.linspace(0, 1, 21)[1:-1], error_true=0.022)
 
     def test_logHeatPR(self):
-        self._compare(logHeatPR_H, params=np.linspace(0, 20, 21)[1:-1], error_true=0.021)
+        self._compare(logHeatPR, params=np.linspace(0, 20, 21)[1:-1], error_true=0.021)
 
 
 if __name__ == "__main__":

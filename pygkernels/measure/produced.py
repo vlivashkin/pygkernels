@@ -35,20 +35,12 @@ class logHeat_H(Kernel):
     name, _parent_kernel_class = "logHeat", kernel.Heat_H
 
 
-class logNHeat_H(Kernel):
+class logNHeat_H(Kernel):  # log(HeatPR) has the same distances, it differs by log(d_j / d_i) / 2 only
     name, _parent_kernel_class = "logNHeat", kernel.NHeat_H
 
 
-class logPPR_H(Kernel):
+class logPPR_H(Kernel):  # log(ModifPPR) has the same distances, it differs by log(d_j) only
     name, _parent_kernel_class = "logPPR", kernel.PPR_H
-
-
-class logModifPPR_H(Kernel):
-    name, _parent_kernel_class = "logModifPPR", kernel.ModifPPR_H
-
-
-class logHeatPR_H(Kernel):
-    name, _parent_kernel_class = "logHeatPR", kernel.HeatPR_H
 
 
 class logDF_H(Kernel):
@@ -134,16 +126,8 @@ class ModifPPR_D(Distance):
     name, _parent_kernel_class = "ModifPPR", kernel.ModifPPR_H
 
 
-class logModifPPR_D(logPPR_D):  # the same distances: log(K) differs by log(d_j) only
-    name = "logModifPPR"
-
-
 class HeatPR_D(Distance):
     name, _parent_kernel_class = "HeatPR", kernel.HeatPR_H
-
-
-class logHeatPR_D(logNHeat_D):  # the same distances: log(K) differs by log(d_j / d_i) / 2 only
-    name = "logHeatPR"
 
 
 class DF_D(Distance):

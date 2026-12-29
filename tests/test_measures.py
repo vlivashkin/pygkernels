@@ -1,4 +1,5 @@
 import unittest
+from itertools import combinations
 
 import numpy as np
 
@@ -8,8 +9,7 @@ from pygkernels.cluster import KKMeans
 from pygkernels.cluster.kward import KWard
 from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels, logComm_H
 from pygkernels.measure import Abs_D, For_D, For_H, logAbs_D, logFor_D
-from pygkernels.measure import logPPR_D, logPPR_H, logModifPPR_D, logModifPPR_H
-from pygkernels.measure import logNHeat_D, logNHeat_H, logHeatPR_D, logHeatPR_H
+from pygkernels.measure import HeatPR_H, ModifPPR_H, logNHeat_D, logNHeat_H, logPPR_D, logPPR_H
 
 
 class TestMeasures(unittest.TestCase):
@@ -71,7 +71,7 @@ class TestMeasures(unittest.TestCase):
 
 
 class TestSameMeasures(unittest.TestCase):
-    """Measures with different names and equal distances. Only one of them is in the lists of measures"""
+    """Measures with different names and equal distances"""
 
     def setUp(self):
         self.A, _ = StochasticBlockModel(60, 3, p_in=0.4, p_out=0.1).generate_connected_graph(0)
@@ -83,8 +83,7 @@ class TestSameMeasures(unittest.TestCase):
         for A in (self.A, self.A_weighted):
             for alpha in (0.1, 0.5, 0.9):
                 D = logPPR_D(A).get_D(alpha)
-                np.testing.assert_allclose(logModifPPR_D(A).get_D(alpha), D, atol=1e-10)
-                np.testing.assert_allclose(h.K_to_D(logModifPPR_H(A).get_K(alpha)), D, atol=1e-10)
+                np.testing.assert_allclose(h.K_to_D(ModifPPR_H(A).get_logK(alpha)), D, atol=1e-10)
 
     def test_Abs(self):
         """Abs is For with 1/t, and both have the same distances up to a factor at every point of the grid"""
@@ -100,8 +99,7 @@ class TestSameMeasures(unittest.TestCase):
         for A in (self.A, self.A_weighted):
             for t in (0.1, 1, 10):
                 D = logNHeat_D(A).get_D(t)
-                np.testing.assert_allclose(logHeatPR_D(A).get_D(t), D, atol=1e-10)
-                np.testing.assert_allclose(h.K_to_D(logHeatPR_H(A).get_K(t)), D, atol=1e-10)
+                np.testing.assert_allclose(h.K_to_D(HeatPR_H(A).get_logK(t)), D, atol=1e-10)
 
     def test_FE_is_logPPR_without_weights_only(self):
         beta = 0.5
@@ -110,15 +108,25 @@ class TestSameMeasures(unittest.TestCase):
             self.assertEqual(np.allclose(D, logPPR_D(A).get_D(np.exp(-beta)), atol=1e-10), same)
 
     def test_same_clusters(self):
-        for one, another in ((logPPR_H, logModifPPR_H), (logNHeat_H, logHeatPR_H)):
-            K1, K2 = (kernel_class(self.A).get_K(0.8) for kernel_class in (one, another))
+        for one, another in ((logPPR_H, ModifPPR_H), (logNHeat_H, HeatPR_H)):
+            K1, K2 = one(self.A).get_K(0.8), another(self.A).get_logK(0.8)
             for estimator in (lambda: KWard(3, device="cpu"), lambda: KKMeans(3, device="cpu", random_state=0)):
                 y1, y2 = (estimator().fit_predict(K, A=self.A) for K in (K1, K2))
                 np.testing.assert_array_equal(y1, y2)
 
     def test_lists(self):
+        """Every measure is in the lists once: no two of them have equal distances at the same points of the grid"""
         for measures in (distances, kernels):
-            self.assertFalse({"logModifPPR", "logHeatPR", "Abs", "logAbs"} & set(x.name for x in measures))
+            D = {}
+            for measure in measures:
+                m = measure(self.A_weighted)
+                D[m.name] = []
+                for t in m.scaler.scale_list((0.25, 0.5, 0.75)):
+                    D_t = m.get_D(t) if measures is distances else h.K_to_D(m.get_K(t))
+                    D[m.name].append(D_t / np.linalg.norm(D_t))
+            self.assertEqual(len(D), len(measures))
+            for name1, name2 in combinations(D, 2):
+                self.assertGreater(np.linalg.norm(np.subtract(D[name1], D[name2])), 1e-3, f"{name1} and {name2}")
 
 
 if __name__ == "__main__":
