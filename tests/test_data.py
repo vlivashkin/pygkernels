@@ -5,6 +5,7 @@ import networkx as nx
 import numpy as np
 
 from pygkernels.data import Datasets, LFRGenerator, StochasticBlockModel
+from pygkernels.score import modularity
 
 
 class TestLFR(unittest.TestCase):
@@ -38,6 +39,12 @@ class TestConnectedGraph(unittest.TestCase):
 class TestDatasets(unittest.TestCase):
     def test_pickle(self):
         self.assertEqual(pickle.loads(pickle.dumps(Datasets())).karate[1]["n"], 34)
+
+    def test_negative_modularity(self):
+        for name, n, q in (("adjnoun", 112, -0.242), ("punta_banda", 214, -0.190), ("itc99_b04", 737, -0.079)):
+            (A, gt), info = Datasets()[name]
+            self.assertEqual(A.shape, (n, n))
+            self.assertAlmostEqual(modularity(A, gt), q, places=3)
 
     def test_star_import(self):
         exec("from pygkernels.data import *", {})
