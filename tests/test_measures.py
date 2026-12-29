@@ -9,7 +9,7 @@ from pygkernels.cluster import KKMeans
 from pygkernels.cluster.kward import KWard
 from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels
 from pygkernels.measure import Abs_D, For_D, For_H, logAbs_D, logComm_H, logFor_D, logKatz_H
-from pygkernels.measure import HeatPR_H, ModifPPR_H, logNHeat_D, logNHeat_H, logPPR_D, logPPR_H
+from pygkernels.measure import combine_kernels, HeatPR_H, ModifPPR_H, logNHeat_D, logNHeat_H, logPPR_D, logPPR_H
 
 
 class TestMeasures(unittest.TestCase):
@@ -130,6 +130,15 @@ class TestSameMeasures(unittest.TestCase):
             for estimator in (lambda: KWard(3, device="cpu"), lambda: KKMeans(3, device="cpu", random_state=0)):
                 y1, y2 = (estimator().fit_predict(K, A=self.A) for K in (K1, K2))
                 np.testing.assert_array_equal(y1, y2)
+
+    def test_combine_kernels(self):
+        K1, K2 = logFor_D(self.A)._parent_kernel.get_K(1), For_H(self.A_weighted).get_K(1)
+        D1, D2 = h.K_to_D(K1), h.K_to_D(K2)
+        for weights in ((1, 0), (1, 0.2), (0, 3)):  # weights of distances with the same mean
+            expected = weights[0] * D1 / D1.mean() + weights[1] * D2 / D2.mean()
+            K = combine_kernels([K1, 100 * K2 + 5], weights)
+            np.testing.assert_allclose(h.K_to_D(K) * len(K1), expected, atol=1e-10)
+        np.testing.assert_allclose(combine_kernels([K1, K2]), combine_kernels([K1, K2], (1, 1)))
 
     def test_lists(self):
         """Every measure is in the lists once: no two of them have equal distances at the same points of the grid"""

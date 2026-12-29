@@ -114,6 +114,17 @@ partition = estimator.predict(K, A=A)
 ```
 k-means runs several times and keeps the partition with the highest modularity. If edges between the clusters may be denser than inside them, use `KKMeans(n_clusters=2, init_measure="likelihood")`.
 
+#### Extra data about the nodes:
+Kernels of the same nodes can be added: the kernel of a graph and a kernel of attributes, coordinates, order, or another graph. `combine_kernels` brings them to the same scale first, so that `weights` can be compared.
+```python
+from pygkernels.measure import combine_kernels, logPPR_H
+
+K_graph = logPPR_H(A).get_K(0.9)
+K_attributes = X @ X.T  # X is a matrix of attributes, one row for each node
+K = combine_kernels([K_graph, K_attributes], weights=[1, 0.2])
+partition = KKMeans(n_clusters=2).predict(K, A=A)
+```
+
 #### Grid search measure parameters:
 ```python
 import numpy as np

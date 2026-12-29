@@ -54,8 +54,10 @@ from .produced import (
     logAbs_D,
     logAbs_H,
 )
+from .shortcuts import combine_kernels
 
 __all__ = [
+    "combine_kernels",
     # Distances
     "SP_D",
     "CT_D",
