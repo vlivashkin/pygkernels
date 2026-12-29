@@ -22,7 +22,7 @@ class Kernel(ABC):
         elif self._parent_kernel_class:
             self._parent_kernel = self._parent_kernel_class(A)
             self._parent_distance = None
-            self._default_scaler = self._parent_kernel._default_scaler
+            self._default_scaler = self._default_scaler or self._parent_kernel._default_scaler
         self.scaler: scaler.Scaler = self._default_scaler(A)
         self.A = A
 
@@ -85,7 +85,7 @@ class CT_H(Kernel):
 
 
 class Katz_H(Kernel):
-    name, _default_scaler = "Katz", scaler.Rho
+    name, _default_scaler = "Katz", scaler.RhoWide
 
     def get_K(self, t):
         """
@@ -96,7 +96,7 @@ class Katz_H(Kernel):
 
 
 class For_H(Kernel):
-    name, _default_scaler = "For", scaler.Fraction
+    name, _default_scaler = "For", scaler.FractionByDegreeWide
 
     def get_K(self, t):
         """
@@ -111,7 +111,7 @@ class Abs_H(For_H):
     Absorption kernel, a walk is absorbed in every node with rate t. It is For with 1/t instead of t
     """
 
-    name, _default_scaler = "Abs", scaler.FractionReciprocal
+    name, _default_scaler = "Abs", scaler.FractionByDegreeReciprocal
 
     def get_K(self, t):
         """
@@ -121,7 +121,7 @@ class Abs_H(For_H):
 
 
 class Comm_H(SpectralKernel):
-    name, _default_scaler = "Comm", scaler.Fraction
+    name, _default_scaler = "Comm", scaler.FractionByDegreeWide
 
     def get_K(self, t):
         """
@@ -131,7 +131,7 @@ class Comm_H(SpectralKernel):
 
 
 class Heat_H(SpectralKernel):
-    name, _default_scaler = "Heat", scaler.Fraction
+    name, _default_scaler = "Heat", scaler.FractionByDegreeWide
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
@@ -149,7 +149,7 @@ class Heat_H(SpectralKernel):
 
 
 class NHeat_H(Kernel):
-    name, _default_scaler = "NHeat", scaler.Fraction
+    name, _default_scaler = "NHeat", scaler.FractionWide
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
@@ -163,7 +163,7 @@ class NHeat_H(Kernel):
 
 
 class SCT_H(CT_H):
-    name, _default_scaler = "SCT", scaler.Fraction
+    name, _default_scaler = "SCT", scaler.FractionWide
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
@@ -236,7 +236,7 @@ class PPR_H(Kernel):
 
 
 class ModifPPR_H(Kernel):
-    name, _default_scaler = "ModifPPR", scaler.Linear
+    name, _default_scaler = "ModifPPR", scaler.LinearWide
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
@@ -250,7 +250,7 @@ class ModifPPR_H(Kernel):
 
 
 class HeatPR_H(Kernel):
-    name, _default_scaler = "HeatPR", scaler.Fraction
+    name, _default_scaler = "HeatPR", scaler.FractionWide
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
@@ -265,7 +265,7 @@ class HeatPR_H(Kernel):
 
 
 class DF_H(SpectralKernel):
-    name, _default_scaler = "DF", scaler.Fraction
+    name, _default_scaler = "DF", scaler.FractionByDegree
 
     def __init__(self, A: np.ndarray, n_iter=30):
         super().__init__(A)

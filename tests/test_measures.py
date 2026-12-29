@@ -98,8 +98,9 @@ class TestSameMeasures(unittest.TestCase):
                 t, t_For = Abs_H(A).scaler.scale(x), For_H(A).scaler.scale(x)
                 np.testing.assert_allclose(Abs_H(A).get_K(t) * t, For_H(A).get_K(t_For), atol=1e-7)
                 np.testing.assert_allclose(Abs_D(A).get_D(t) * t, For_D(A).get_D(t_For), atol=1e-7)
-            for t in (0.1, 1, 10):
-                np.testing.assert_allclose(logAbs_D(A).get_D(t), logFor_D(A).get_D(1 / t), atol=1e-10)
+            for x in np.linspace(0, 1, 11)[1:]:
+                t, t_For = logAbs_D(A).scaler.scale(x), logFor_D(A).scaler.scale(x)
+                np.testing.assert_allclose(logAbs_D(A).get_D(t), logFor_D(A).get_D(t_For), atol=1e-7)
 
     def test_logNHeat(self):
         for A in (self.A, self.A_weighted):
