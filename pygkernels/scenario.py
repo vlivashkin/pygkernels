@@ -8,6 +8,7 @@ import numpy as np
 from joblib import Parallel, delayed
 from tqdm import tqdm
 
+from pygkernels.score import likelihood
 from pygkernels.util import ddict2dict
 
 d3_category20 = [
@@ -174,6 +175,27 @@ class ParallelByGraphs:
         else:
             x, y, error = [], [], []
         return np.array(x), np.array(y), np.array(error)
+
+
+def choose_param(estimator, kernel, params_flat=np.array([1, 3, 5, 7, 8, 10, 12, 14]) / 15):
+    """
+    Clustering without a known parameter of the measure: tries several points of its scale and keeps the partition with
+    the highest likelihood. The points are the same for all measures and graphs.
+    Returns the partition and the parameter, kernel.get_K(param) gives the same matrix again
+    """
+    best_labels, best_param, best_quality = None, None, -np.inf
+    for param_flat in params_flat:
+        param = kernel.scaler.scale(param_flat)
+        K = kernel.get_K(param)
+        if not np.all(np.isfinite(K)):
+            continue
+        labels = estimator.fit_predict(K, A=kernel.A)
+        quality = likelihood(kernel.A, labels)
+        if quality > best_quality:
+            best_labels, best_param, best_quality = labels, param, quality
+    if best_labels is None:
+        raise ValueError(f"{kernel.name}: no finite kernel at these points")
+    return best_labels, best_param
 
 
 def plot_ax(ax, name, x, y, error, color1, color2):

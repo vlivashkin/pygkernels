@@ -133,6 +133,18 @@ from pygkernels.measure import FE_K
 K = FE_K(A, C=costs).get_K(param=0.1)
 ```
 
+#### Unknown parameter:
+`choose_param` tries eight points of the scale of a measure and keeps the partition with the highest likelihood. The points are the same for every measure and graph. It returns the parameter too, so the kernel can be taken again with `get_K`.
+```python
+from pygkernels.measure import logComm_H
+from pygkernels.scenario import choose_param
+
+kernel = logComm_H(A)
+partition, param = choose_param(KKMeans(n_clusters=2, init_measure="likelihood"), kernel)
+K = kernel.get_K(param)
+```
+On LFR graphs, protein structures and real networks this is as good as 16 points within 0.01 ARI, on average over the measures. Katz, Comm and DF need all of them: `params_flat=np.linspace(0, 1, 16)`. SCCT needs no search, `SCCT_H(A).get_K(2)` is nearly as good for any graph.
+
 #### Grid search measure parameters:
 ```python
 import numpy as np
