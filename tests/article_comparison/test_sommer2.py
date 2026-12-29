@@ -76,7 +76,7 @@ class TestTable1(ABC):
         self.datasets = Datasets()
 
     @abstractmethod
-    def dataset_results(self, measure_class, best_param, etalon_idx):
+    def dataset_results(self, measure_class, best_param, etalon_idx, n_init_inertia=10):
         pass
 
     def _dataset_results(self, measure_class, best_param, etalon_idx, estimator_class, n_init_inertia=10):
@@ -91,9 +91,11 @@ class TestTable1(ABC):
             # self.datasets['news_5cl1'], self.datasets['news_5cl2'], self.datasets['news_5cl3']
         ]:
             measure = measure_class(A)
-            K = measure.get_K(best_param)
+            K = measure.get_K(best_param(measure) if callable(best_param) else best_param)
 
-            kkmeans = estimator_class(n_clusters=info["k"], n_init=n_init_inertia, random_state=5432)
+            # karate: only a few trials of 100 find the best partition, but they are fast
+            n_init = 300 if info["name"] == "karate" else n_init_inertia
+            kkmeans = estimator_class(n_clusters=info["k"], n_init=n_init, random_state=5432)
             y_pred = kkmeans.predict(K, A=A)
             test_nmi = normalized_mutual_info_score(gt, y_pred, average_method="geometric")
 
@@ -131,46 +133,38 @@ class TestTable1(ABC):
     def test_RSP(self):
         self.dataset_results(RSP_K, 0.03, 3)
 
-    @unittest.skip
     def test_SP(self):
         self.dataset_results(SP_K, -1, 4)
 
-    @unittest.skip
     def test_Comm(self):
-        self.dataset_results(Comm_H, -1, 5)
+        self.dataset_results(Comm_H, 0.3, 5)
 
-    @unittest.skip
     def test_For(self):
-        self.dataset_results(For_H, -1, 6)
+        self.dataset_results(For_H, 4.0, 6)
 
-    @unittest.skip
     def test_Heat(self):
-        self.dataset_results(Heat_H, -1, 7)
+        self.dataset_results(Heat_H, 0.3, 7)
 
-    @unittest.skip
     def test_Katz(self):
-        self.dataset_results(Katz_H, -1, 8)
+        self.dataset_results(Katz_H, lambda measure: measure.scaler.scale(0.8), 8, n_init_inertia=100)
 
-    @unittest.skip
     def test_logComm(self):
-        self.dataset_results(logComm_H, -1, 9)
+        self.dataset_results(logComm_H, 0.5, 9)
 
     def test_logFor(self):
         self.dataset_results(logFor_H, 1.0, 10)
 
-    @unittest.skip
     def test_logHeat(self):
-        self.dataset_results(logHeat_H, -1, 11)
+        self.dataset_results(logHeat_H, 0.2, 11)
 
-    @unittest.skip
     def test_logKatz(self):
-        self.dataset_results(logKatz_H, -1, 12)
+        self.dataset_results(logKatz_H, 0.05, 12)
 
 
 class TestTable3_KKMeans(TestTable1, unittest.TestCase):
-    def dataset_results(self, measure_class, best_param, etalon_idx):
+    def dataset_results(self, measure_class, best_param, etalon_idx, n_init_inertia=10):
         estimator = partial(KKMeans, device="cpu")
-        return self._dataset_results(measure_class, best_param, etalon_idx, estimator)
+        return self._dataset_results(measure_class, best_param, etalon_idx, estimator, n_init_inertia)
 
 
 if __name__ == "__main__":

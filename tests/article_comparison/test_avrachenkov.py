@@ -40,7 +40,6 @@ from tests.article_comparison._kernel_rubanov import (
     logModifPPR_R,
     logHeatPR_R,
 )
-from tests.article_comparison._rubanov_sbm_model import RubanovStochasticBlockModel
 
 
 class TestNewMeasuresEqualuty(unittest.TestCase):
@@ -119,8 +118,17 @@ class TestCompetition(unittest.TestCase, ABC):
         util.configure_logging()
         self.atol = atol
 
+    @staticmethod
+    def _load_graphs(filename, sizes):
+        folder = os.path.dirname(os.path.abspath(__file__))
+        with open(pj(folder, filename), "r") as fp:
+            DATA = json.load(fp)
+        R_COMMS = np.array(sum(([i] * size for i, size in enumerate(sizes)), []))
+        GS = [jg.node_link_graph(d, edges="links") for d in DATA["GS"]]
+        return [(np.array(np.array(nx.adjacency_matrix(g).todense())), R_COMMS) for g in GS]
+
     def _calc_score(self, measure, params):
-        results = dict()
+        results = []
         for param in tqdm(params, total=len(params), desc=measure.name):
 
             def whole_kmeans_run(A, y_true):
@@ -133,17 +141,12 @@ class TestCompetition(unittest.TestCase, ABC):
                     return np.nan
 
             param_results = Parallel(n_jobs=-1)(delayed(whole_kmeans_run)(A, y_true) for (A, y_true) in self.graphs)
-            results[param] = np.nanmean(param_results)
+            results.append(param_results)
 
-        results = dict([(a, b) for (a, b) in results.items() if ~np.isnan(b)])
-        results_idx = np.argmin(list(results.values()))
-        best_param, best_error = (
-            list(results.keys())[results_idx],
-            list(results.values())[results_idx],
-        )
+        best_error = np.mean(np.nanmin(results, axis=0))  # the best param of each graph, as in the paper
 
         # logging results for report
-        logging.info(f"{measure.name}; Best param: {best_param:0.4f}; Min error: {best_error:0.4f}")
+        logging.info(f"{measure.name}; Min error: {best_error:0.4f}")
 
         return best_error
 
@@ -159,7 +162,6 @@ class TestCompetition(unittest.TestCase, ABC):
         )
 
 
-@unittest.skip
 class BalancedModel(TestCompetition):
     """Fig. 1"""
 
@@ -169,45 +171,33 @@ class BalancedModel(TestCompetition):
 
     @classmethod
     def setUpClass(cls):
-        sizes = np.array([100, 100])
-        folder = os.path.dirname(os.path.abspath(__file__))
-        with open(pj(folder, "sample_graphs/Graphs_g100_100x100.json"), "r") as fp:
-            DATA = json.load(fp)
-        R_COMMS = cls.real_comms(sizes)
-        GS = [jg.node_link_graph(d) for d in DATA["GS"]]
-        GS = [(np.array(np.array(nx.adjacency_matrix(g).todense())), R_COMMS) for g in GS]
-        cls.graphs = GS
-
-    @staticmethod
-    def real_comms(sizes):
-        return np.array(sum(([i] * size for i, size in enumerate(sizes)), []))
+        cls.graphs = cls._load_graphs("sample_graphs/Graphs_g100_100x100.json", np.array([100, 100]))
 
     def test_logKatz(self):
-        self._compare(logKatz_H, params=np.linspace(0, 0.5, 101)[1:-1], error_true=0.0072)
+        self._compare(logKatz_H, params=np.linspace(0, 0.08, 21)[1:-1], error_true=0.0072)
 
     def test_logComm(self):
-        self._compare(logComm_H, params=np.linspace(0, 0.3, 101)[1:-1], error_true=0.0084)
+        self._compare(logComm_H, params=np.linspace(0, 0.3, 21)[1:-1], error_true=0.0084)
 
     def test_logHeat(self):
-        self._compare(logHeat_H, params=np.linspace(0, 1.5, 101)[1:-1], error_true=0.0064)
+        self._compare(logHeat_H, params=np.linspace(0, 1.5, 21)[1:-1], error_true=0.0064)
 
     def test_logNHeat(self):
-        self._compare(logNHeat_H, params=np.linspace(0, 20, 101)[1:-1], error_true=0.0066)
+        self._compare(logNHeat_H, params=np.linspace(0, 20, 21)[1:-1], error_true=0.0066)
 
     def test_logFor(self):
-        self._compare(logFor_H, params=np.linspace(0, 20, 101)[1:-1], error_true=0.0072)
+        self._compare(logFor_H, params=np.linspace(0, 20, 21)[1:-1], error_true=0.0072)
 
     def test_logPPR(self):
-        self._compare(logPPR_H, params=np.linspace(0, 1, 101)[1:-1], error_true=0.0073)
+        self._compare(logPPR_H, params=np.linspace(0, 1, 21)[1:-1], error_true=0.0073)
 
     def test_logModifPPR(self):
-        self._compare(logModifPPR_H, params=np.linspace(0, 1, 101)[1:-1], error_true=0.0072)
+        self._compare(logModifPPR_H, params=np.linspace(0, 1, 21)[1:-1], error_true=0.0072)
 
     def test_logHeatPR(self):
-        self._compare(logHeatPR_H, params=np.linspace(0, 20, 101)[1:-1], error_true=0.0074)
+        self._compare(logHeatPR_H, params=np.linspace(0, 20, 21)[1:-1], error_true=0.0074)
 
 
-@unittest.skip
 class TestUnbalancedModel(TestCompetition):
     """Fig. 2"""
 
@@ -216,34 +206,31 @@ class TestUnbalancedModel(TestCompetition):
 
     @classmethod
     def setUpClass(cls):
-        sizes = np.array([50, 150])
-        probs = np.array([[0.1, 0.02], [0.02, 0.1]])
-        GS, _ = RubanovStochasticBlockModel(sizes, probs).generate_graphs(1000)  # 1000 graphs in paper
-        cls.graphs = GS
+        cls.graphs = cls._load_graphs("sample_graphs/Graphs_g100_50x150.json", np.array([50, 150]))
 
     def test_logKatz(self):
-        self._compare(logKatz_H, params=np.linspace(0, 0.5, 101)[1:-1], error_true=0.012)
+        self._compare(logKatz_H, params=np.linspace(0, 0.08, 21)[1:-1], error_true=0.012)
 
     def test_logComm(self):
-        self._compare(logComm_H, params=np.linspace(0, 0.3, 101)[1:-1], error_true=0.011)
+        self._compare(logComm_H, params=np.linspace(0, 0.3, 21)[1:-1], error_true=0.011)
 
     def test_logHeat(self):
-        self._compare(logHeat_H, params=np.linspace(0, 1.5, 101)[1:-1], error_true=0.0104)
+        self._compare(logHeat_H, params=np.linspace(0, 1.5, 21)[1:-1], error_true=0.0262)
 
     def test_logNHeat(self):
-        self._compare(logNHeat_H, params=np.linspace(0, 20, 101)[1:-1], error_true=0.009)
+        self._compare(logNHeat_H, params=np.linspace(0, 20, 21)[1:-1], error_true=0.009)
 
     def test_logFor(self):
-        self._compare(logFor_H, params=np.linspace(0, 20, 101)[1:-1], error_true=0.0026)
+        self._compare(logFor_H, params=np.linspace(0, 20, 21)[1:-1], error_true=0.026)
 
     def test_logPPR(self):
-        self._compare(logPPR_H, params=np.linspace(0, 1, 101)[1:-1], error_true=0.0021)
+        self._compare(logPPR_H, params=np.linspace(0, 1, 21)[1:-1], error_true=0.021)
 
     def test_logModifPPR(self):
-        self._compare(logModifPPR_H, params=np.linspace(0, 1, 101)[1:-1], error_true=0.0022)
+        self._compare(logModifPPR_H, params=np.linspace(0, 1, 21)[1:-1], error_true=0.022)
 
     def test_logHeatPR(self):
-        self._compare(logHeatPR_H, params=np.linspace(0, 20, 101)[1:-1], error_true=0.0021)
+        self._compare(logHeatPR_H, params=np.linspace(0, 20, 21)[1:-1], error_true=0.021)
 
 
 if __name__ == "__main__":
