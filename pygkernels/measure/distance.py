@@ -12,9 +12,10 @@ class Distance(ABC):
     name, _default_scaler, power = None, None, None
     _parent_kernel_class = None
 
-    def __init__(self, A):
+    def __init__(self, A, **parent_params):
+        assert not parent_params or self._parent_kernel_class
         if self._parent_kernel_class:
-            self._parent_kernel = self._parent_kernel_class(A)
+            self._parent_kernel = self._parent_kernel_class(A, **parent_params)
             self._default_scaler = self._parent_kernel._default_scaler
         self.scaler = self._default_scaler(A)
         self.A = A
