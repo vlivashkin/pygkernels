@@ -14,6 +14,7 @@ from pygkernels import util
 from pygkernels.cluster import KKMeans
 from pygkernels.data import Datasets
 from pygkernels.measure import (
+    scaler,
     SCT_H,
     SCCT_H,
     FE_K,
@@ -146,7 +147,7 @@ class TestTable1(ABC):
         self.dataset_results(Heat_H, 0.3, 7)
 
     def test_Katz(self):
-        self.dataset_results(Katz_H, lambda measure: measure.scaler.scale(0.8), 8, n_init_inertia=100)
+        self.dataset_results(Katz_H, lambda measure: scaler.Rho(measure.A).scale(0.8), 8, n_init_inertia=100)
 
     def test_logComm(self):
         self.dataset_results(logComm_H, 0.5, 9)

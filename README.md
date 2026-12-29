@@ -58,6 +58,26 @@ A is the adjacency matrix, D the degrees, L = D − A, 𝓛 = D⁻¹ᐟ² L D⁻
 
 All measures are in the lists `kernels` and `distances`, each of them once. Abs and logAbs are not there, they are For and logFor with another parameter. FE is there, because on graphs with weights it is not logPPR. The matrix of any logarithm is `ModifPPR_H(A).get_logK(t)`. In our paper of 2021 Abs and logAbs were other measures: ModifPPR and logModifPPR with α = 1 − t.
 
+#### Parameters
+Every measure has a `scaler`, it turns a point x from 0 to 1 into the parameter of the measure: `kernel.scaler.scale(x)`. The transformations are chosen on LFR graphs, so that 16 points with an even step are enough to come close to the best parameter.
+
+| Measures | Parameter at the point x |
+| --- | --- |
+| RSP, FE | β = (1 − x) / x |
+| logPPR | α = e<sup>−β</sup> with the same β, so without weights logPPR is FE at every point |
+| logKatz | t = e<sup>−β</sup> / ρ, where ρ is the largest eigenvalue of A |
+| logNHeat | t = 1 / (e<sup>β</sup> − 1) |
+| logFor, logComm, logHeat, logDF | t = 1 / (e<sup>β</sup> − 1) / d, where d is the mean degree |
+| For, Comm, Heat | t = 2x / (1 − x) / d |
+| DF | t = x / (1 − x) / d |
+| NHeat, HeatPR, SCT | t = 8x / (1 − x) |
+| SCCT | t = 0.5x / (1 − x) |
+| Katz | t = 8x / (1 + 7x) / ρ |
+| PPR | α = x |
+| ModifPPR | α = 8x / (1 + 7x) |
+| Abs, logAbs | 1 / t of For and logFor at the same point |
+| SP-CT | x, from CT at 0 to SP at 1 |
+
 #### List of clustering algoritms:
 * Kernel k-means (GPU support, powered with pytorch)
 * Spectral clustering

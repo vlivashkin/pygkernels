@@ -5,7 +5,9 @@ import numpy as np
 import pygkernels.measure.shortcuts as h
 from pygkernels import util
 from pygkernels.data import Samples
-from pygkernels.measure import distances, SP_D, logFor_D, logKatz_D
+from pygkernels.measure import distances, SP_D, FE_D, logFor_D, logKatz_D
+from pygkernels.measure import For_H, Comm_H, Heat_H, DF_H
+from pygkernels.measure import logPPR_D, logNHeat_D, logComm_D, logHeat_D, logDF_D
 
 
 class TestShortcuts(unittest.TestCase):
@@ -86,6 +88,27 @@ class TestMeasureCommon(unittest.TestCase):
                 D = distance.get_D(param)
                 for i in range(D.shape[0]):
                     self.assertTrue(D[i][i] == 0)
+
+    def test_grid_follows_the_degree(self):
+        """If all weights are 100 times bigger, the same point of the grid gives the same kernel"""
+        A = Samples.weighted
+        for kernel in (For_H, Comm_H, Heat_H, DF_H):
+            for x in (0.1, 0.5, 0.9):
+                K, K100 = [k.get_K(k.scaler.scale(x)) for k in (kernel(A), kernel(100 * A))]
+                np.testing.assert_allclose(K, K100, rtol=1e-6)
+        self.assertAlmostEqual(DF_H(A).scaler.scale(0.5), 1 / A.sum(axis=0).mean())
+
+    def test_grid_of_a_logarithm(self):
+        """logPPR at every point of the grid is FE at this point, the other logarithms follow the same grid"""
+        A = Samples.diploma_matrix
+        rho, degree = np.linalg.eigvalsh(A).max(), A.sum(axis=0).mean()
+        for x in np.linspace(0, 1, 11)[1:-1]:
+            beta, alpha = FE_D(A).scaler.scale(x), logPPR_D(A).scaler.scale(x)
+            np.testing.assert_allclose(logPPR_D(A).get_D(alpha), beta * FE_D(A).get_D(beta), atol=1e-7)
+            np.testing.assert_allclose(logKatz_D(A).scaler.scale(x) * rho, alpha, rtol=1e-6)
+            np.testing.assert_allclose(logNHeat_D(A).scaler.scale(x), alpha / (1 - alpha), rtol=1e-6)
+            for measure in (logFor_D, logComm_D, logHeat_D, logDF_D):
+                np.testing.assert_allclose(measure(A).scaler.scale(x) * degree, alpha / (1 - alpha), rtol=1e-6)
 
     def test_full_graph_SP_logFor_Walk_equality(self):
         param = 0.00001
