@@ -125,6 +125,14 @@ K = combine_kernels([K_graph, K_attributes], weights=[1, 0.2])
 partition = KKMeans(n_clusters=2).predict(K, A=A)
 ```
 
+#### Costs of edges in RSP and FE:
+Both measures use two properties of an edge: how often a walk takes it, and what the step costs. By default the first is proportional to the weight and the second is 1 / weight. The costs can also be given as a separate matrix.
+```python
+from pygkernels.measure import FE_K
+
+K = FE_K(A, C=costs).get_K(param=0.1)
+```
+
 #### Grid search measure parameters:
 ```python
 import numpy as np

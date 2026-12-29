@@ -2,6 +2,7 @@ import unittest
 from itertools import combinations
 
 import numpy as np
+from scipy.sparse.csgraph import shortest_path
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Samples, StochasticBlockModel
@@ -9,7 +10,7 @@ from pygkernels.cluster import KKMeans
 from pygkernels.cluster.kward import KWard
 from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels
 from pygkernels.measure import Abs_D, For_D, For_H, logAbs_D, logComm_H, logFor_D, logKatz_H
-from pygkernels.measure import combine_kernels, HeatPR_H, ModifPPR_H, logNHeat_D, logNHeat_H, logPPR_D, logPPR_H
+from pygkernels.measure import combine_kernels, FE_K, RSP_D, HeatPR_H, ModifPPR_H, logNHeat_D, logNHeat_H, logPPR_D, logPPR_H
 
 
 class TestMeasures(unittest.TestCase):
@@ -139,6 +140,24 @@ class TestSameMeasures(unittest.TestCase):
             K = combine_kernels([K1, 100 * K2 + 5], weights)
             np.testing.assert_allclose(h.K_to_D(K) * len(K1), expected, atol=1e-10)
         np.testing.assert_allclose(combine_kernels([K1, K2]), combine_kernels([K1, K2], (1, 1)))
+
+    def test_separate_costs(self):
+        """RSP and FE take the probabilities of steps from A and their costs from C"""
+        A, beta = self.A_weighted, 0.5
+        C = np.divide(1, A, out=np.zeros_like(A), where=A > 0)
+        for measure in (RSP_D, FE_D):
+            np.testing.assert_allclose(measure(A, C).get_D(beta), measure(A).get_D(beta), atol=1e-10)
+            np.testing.assert_allclose(measure(A, 3 * C).get_D(beta), 3 * measure(A).get_D(3 * beta), atol=1e-8)
+
+        C = np.random.default_rng(0).uniform(1, 2, A.shape) * (A > 0)
+        C = C + C.T
+        shortest = shortest_path(C)
+        for measure in (RSP_D, FE_D):  # β -> ∞: the shortest paths by costs, whatever the weights are
+            np.testing.assert_allclose(measure(A, C).get_D(80), shortest, atol=0.2)
+            self.assertFalse(np.allclose(measure(A).get_D(80), shortest, atol=0.2))
+        np.testing.assert_allclose(FE_K(A, C=C).get_K(beta), h.D_to_K(FE_D(A, C).get_D(beta)))
+        with self.assertRaises(ValueError):
+            FE_D(A, 0 * A)
 
     def test_lists(self):
         """Every measure is in the lists once: no two of them have equal distances at the same points of the grid"""
