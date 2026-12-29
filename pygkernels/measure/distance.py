@@ -128,7 +128,11 @@ class FE_vanilla_D(RSP_vanilla_like):
 
 # From https://github.com/jmmcd/GPDistance
 class _RSP_like(Distance, ABC):
-    def __init__(self, A):
+    def __init__(self, A, C=None):
+        """
+        A: weights of edges, they give the probabilities of steps
+        C: costs of edges, 1/A by default. Only the costs of existing edges are used
+        """
         super().__init__(A)
 
         max = np.finfo("d").max
@@ -149,6 +153,11 @@ class _RSP_like(Distance, ABC):
         self.C = A.copy()
         self.C[A >= eps] = 1.0 / A[A >= eps]
         self.C[A < eps] = max
+        if C is not None:
+            C = np.array(C, dtype=float)
+            if C.shape != A.shape or np.any(C[A >= eps] <= 0):
+                raise ValueError("Costs must have the shape of A and be positive on its edges")
+            self.C[A >= eps] = C[A >= eps]
 
         self.onesT = np.ones((self.n, 1))
         self.I = np.eye(self.n)
