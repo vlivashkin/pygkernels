@@ -45,6 +45,11 @@ class Fraction(Scaler):  # Forest, logForest, Comm, logComm, Heat, logHeat, SCT,
         return 0.5 * t / (1.0 - t + self.eps)
 
 
+class FractionReciprocal(Scaler):  # Abs, logAbs: 1 / t of Forest at the same point of the grid
+    def scale(self, t):
+        return 2.0 * (1.0 - t + self.eps) / (t + self.eps)
+
+
 class FractionReversed(Scaler):  # RSP, FE
     def scale(self, beta):
         return (1.0 - beta) / (beta + self.eps)
