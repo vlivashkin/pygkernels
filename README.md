@@ -114,6 +114,17 @@ partition = estimator.predict(K, A=A)
 ```
 k-means runs several times and keeps the partition with the highest modularity. If edges between the clusters may be denser than inside them, use `KKMeans(n_clusters=2, init_measure="likelihood")`.
 
+#### Extra data about the nodes:
+Kernels of the same nodes can be added: the kernel of a graph and a kernel of attributes, coordinates, order, or another graph. `combine_kernels` brings them to the same scale first, so that `weights` can be compared.
+```python
+from pygkernels.measure import combine_kernels, logPPR_H
+
+K_graph = logPPR_H(A).get_K(0.9)
+K_attributes = X @ X.T  # X is a matrix of attributes, one row for each node
+K = combine_kernels([K_graph, K_attributes], weights=[1, 0.2])
+partition = KKMeans(n_clusters=2).predict(K, A=A)
+```
+
 #### Costs of edges in RSP and FE:
 Both measures use two properties of an edge: how often a walk takes it, and what the step costs. By default the first is proportional to the weight and the second is 1 / weight. The costs can also be given as a separate matrix.
 ```python

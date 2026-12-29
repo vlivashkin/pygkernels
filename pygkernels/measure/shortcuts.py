@@ -74,3 +74,18 @@ def D_to_K(D):
     H = I - (E / size)
     K = -0.5 * H.dot(D).dot(H)
     return K
+
+
+def combine_kernels(kernels, weights=None):
+    """
+    Weighted sum of kernels on the same nodes: of a graph and of other data about its nodes, or of several graphs.
+    Every kernel is centred, which does not change its distances, and divided by its trace. Then the mean distance
+    between nodes is the same in all of them, and the weights can be compared
+    """
+    weights = np.ones(len(kernels)) if weights is None else weights
+    assert len(weights) == len(kernels)
+    result = 0
+    for K, weight in zip(kernels, weights):
+        K = K - K.mean(axis=0) - K.mean(axis=1, keepdims=True) + K.mean()
+        result = result + weight * K / np.trace(K)
+    return result
