@@ -4,7 +4,11 @@ import numpy as np
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Samples, StochasticBlockModel
-from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, logComm_H
+from pygkernels.cluster import KKMeans
+from pygkernels.cluster.kward import KWard
+from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels, logComm_H
+from pygkernels.measure import logAbs_D, logPPR_D, logPPR_H, logModifPPR_D, logModifPPR_H
+from pygkernels.measure import logNHeat_D, logNHeat_H, logHeatPR_D, logHeatPR_H
 
 
 class TestMeasures(unittest.TestCase):
@@ -57,6 +61,48 @@ class TestMeasures(unittest.TestCase):
 
     def test_names_are_different(self):
         self.assertEqual(len(set(x.name for x in distances)), len(distances))
+
+
+class TestSameMeasures(unittest.TestCase):
+    """Measures with different names and equal distances. Only one of them is in the lists of measures"""
+
+    def setUp(self):
+        self.A, _ = StochasticBlockModel(60, 3, p_in=0.4, p_out=0.1).generate_connected_graph(0)
+        rng = np.random.default_rng(0)
+        weights = rng.uniform(0.5, 3, self.A.shape)
+        self.A_weighted = self.A * (weights + weights.T)
+
+    def test_logPPR(self):
+        for A in (self.A, self.A_weighted):
+            for alpha in (0.1, 0.5, 0.9):
+                D = logPPR_D(A).get_D(alpha)
+                np.testing.assert_allclose(logModifPPR_D(A).get_D(alpha), D, atol=1e-10)
+                np.testing.assert_allclose(h.K_to_D(logModifPPR_H(A).get_K(alpha)), D, atol=1e-10)
+                np.testing.assert_allclose(logAbs_D(A).get_D(1 - alpha), D, atol=1e-10)
+
+    def test_logNHeat(self):
+        for A in (self.A, self.A_weighted):
+            for t in (0.1, 1, 10):
+                D = logNHeat_D(A).get_D(t)
+                np.testing.assert_allclose(logHeatPR_D(A).get_D(t), D, atol=1e-10)
+                np.testing.assert_allclose(h.K_to_D(logHeatPR_H(A).get_K(t)), D, atol=1e-10)
+
+    def test_FE_is_logPPR_without_weights_only(self):
+        beta = 0.5
+        for A, same in ((self.A, True), (self.A_weighted, False)):
+            D = beta * FE_D(A).get_D(beta)
+            self.assertEqual(np.allclose(D, logPPR_D(A).get_D(np.exp(-beta)), atol=1e-10), same)
+
+    def test_same_clusters(self):
+        for one, another in ((logPPR_H, logModifPPR_H), (logNHeat_H, logHeatPR_H)):
+            K1, K2 = (kernel_class(self.A).get_K(0.8) for kernel_class in (one, another))
+            for estimator in (lambda: KWard(3, device="cpu"), lambda: KKMeans(3, device="cpu", random_state=0)):
+                y1, y2 = (estimator().fit_predict(K, A=self.A) for K in (K1, K2))
+                np.testing.assert_array_equal(y1, y2)
+
+    def test_lists(self):
+        for measures in (distances, kernels):
+            self.assertFalse({"logModifPPR", "logAbs", "logHeatPR"} & set(x.name for x in measures))
 
 
 if __name__ == "__main__":
