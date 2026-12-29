@@ -12,7 +12,7 @@ import numpy as np
 from pygkernels import util
 from pygkernels.cluster import KKMeans
 from pygkernels.data import Samples, Datasets
-from pygkernels.measure import SPCT_D, logFor_D, RSP_D, FE_D, RSP_K, FE_K, logFor_H, SPCT_K, SCT_H
+from pygkernels.measure import SPCT_D, logFor_D, RSP_D, FE_D, RSP_K, FE_K, logFor_H, SPCT_H, SCT_H
 
 
 class TestFigure2Comparison(unittest.TestCase):
@@ -132,7 +132,7 @@ class TestTable2(unittest.TestCase):
         self._newsgroup_results(logFor_H, 0.95, 2)
 
     def test_SPCT(self):
-        self._newsgroup_results(SPCT_K, 1, 3)
+        self._newsgroup_results(SPCT_H, 1, 3)
 
     def test_SCT(self):
         self._newsgroup_results(SCT_H, 26, 4)

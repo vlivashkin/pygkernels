@@ -47,7 +47,6 @@ from .produced import (
     FE_K,
     RSP_vanilla_K,
     FE_vanilla_K,
-    SPCT_K,
     logDF_D,
     DF_D,
     logDF_H,
@@ -110,7 +109,6 @@ __all__ = [
     "logAbs_H",
     # K kernels (kernels derived from distances)
     "SP_K",
-    "SPCT_K",
     "RSP_vanilla_K",
     "RSP_K",
     "FE_vanilla_K",
