@@ -70,8 +70,6 @@ d3_colors = {
     "logHeatPR": d3_category20[19],
     "DF": d3_category20[20],
     "logDF": d3_category20[21],
-    "Abs": d3_category20[22],
-    "logAbs": d3_category20[23],
     "SP-CT": d3_category20[24],
     "several": d3_category20[25],
 }

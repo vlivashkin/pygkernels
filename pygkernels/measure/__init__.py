@@ -15,7 +15,6 @@ from .kernel import (
     ModifPPR_H,
     HeatPR_H,
     DF_H,
-    Abs_H,
 )
 from .produced import (
     SPCT_D,
@@ -55,9 +54,6 @@ from .produced import (
     logDF_D,
     DF_D,
     logDF_H,
-    Abs_D,
-    logAbs_D,
-    logAbs_H,
 )
 
 __all__ = [
@@ -89,8 +85,6 @@ __all__ = [
     "logHeatPR_D",
     "DF_D",
     "logDF_D",
-    "Abs_D",
-    "logAbs_D",
     # H kernels (original kernels or produced from kernels)
     "CT_H",
     "SPCT_H",
@@ -114,8 +108,6 @@ __all__ = [
     "logHeatPR_H",
     "DF_H",
     "logDF_H",
-    "Abs_H",
-    "logAbs_H",
     # K kernels (kernels derived from distances)
     "SP_K",
     "SPCT_K",
@@ -128,8 +120,7 @@ __all__ = [
     "kernels",
 ]
 
-# Every measure once: logModifPPR is the same as logPPR, logHeatPR is the same as logNHeat, Abs and logAbs with equal
-# rates are the same as For and logFor.
+# Every measure once: logModifPPR is the same as logPPR, logHeatPR is the same as logNHeat.
 # FE is logPPR on graphs without weights, but not on graphs with weights, so it stays
 distances: List[Type[Distance]] = [
     Katz_D,

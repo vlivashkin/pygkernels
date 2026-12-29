@@ -55,10 +55,6 @@ class logDF_H(Kernel):
     name, _parent_kernel_class = "logDF", kernel.DF_H
 
 
-class logAbs_H(Kernel):
-    name, _parent_kernel_class = "logAbs", kernel.Abs_H
-
-
 # DISTANCES (distances derived from kernels)
 class SPCT_D(Distance):
     name, _default_scaler = "SP-CT", scaler.Linear
@@ -152,14 +148,6 @@ class DF_D(Distance):
 
 class logDF_D(Distance):
     name, _parent_kernel_class = "logDF", logDF_H
-
-
-class Abs_D(Distance):
-    name, _parent_kernel_class = "Abs", kernel.Abs_H
-
-
-class logAbs_D(Distance):
-    name, _parent_kernel_class = "logAbs", logAbs_H
 
 
 # K KERNELS (kernels derived from distances)
