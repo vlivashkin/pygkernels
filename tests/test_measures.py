@@ -7,8 +7,8 @@ import pygkernels.measure.shortcuts as h
 from pygkernels.data import Samples, StochasticBlockModel
 from pygkernels.cluster import KKMeans
 from pygkernels.cluster.kward import KWard
-from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels, logComm_H
-from pygkernels.measure import Abs_D, For_D, For_H, logAbs_D, logFor_D
+from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels
+from pygkernels.measure import Abs_D, For_D, For_H, logAbs_D, logComm_H, logFor_D, logKatz_H
 from pygkernels.measure import HeatPR_H, ModifPPR_H, logNHeat_D, logNHeat_H, logPPR_D, logPPR_H
 
 
@@ -60,6 +60,12 @@ class TestMeasures(unittest.TestCase):
         """
         A, t = np.array([[0.0, 2.0], [2.0, 0.0]]), 1.0
         np.testing.assert_allclose(Abs_H(A).get_K(t) * t, [[3 / 5, 2 / 5], [2 / 5, 3 / 5]], atol=1e-12)
+
+    def test_logKatz_of_far_nodes(self):
+        """For small t the logarithm of Katz is distance * log(t). The entries of far nodes must not be lost"""
+        t = 1e-3
+        K = logKatz_H(Samples.big_chain).get_K(t)
+        np.testing.assert_allclose(K[0], np.arange(100) * np.log(t), atol=1e-3)
 
     def test_fe_keeps_numpy_settings(self):
         before = np.geterr()

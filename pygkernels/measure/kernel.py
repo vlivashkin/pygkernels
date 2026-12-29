@@ -92,7 +92,7 @@ class Katz_H(Kernel):
         H0 = (I - tA)^{-1}
         """
         size = self.A.shape[0]
-        return np.linalg.pinv(np.eye(size) - t * self.A)
+        return np.linalg.inv(np.eye(size) - t * self.A)
 
 
 class For_H(Kernel):
