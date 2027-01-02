@@ -125,7 +125,6 @@ def rows(walk, nodes, rtol=1e-8, log=False, n_jobs=1, block=5e7):
 
 
 def _rows(walk, nodes, rtol, log, block, parts, run):
-    nodes = np.atleast_1d(np.arange(walk.M.shape[0])[nodes])
     size = max(1, int(block // walk.M.shape[0]))
     result = np.empty((len(nodes), walk.M.shape[0]))
     for start in range(0, len(nodes), size):

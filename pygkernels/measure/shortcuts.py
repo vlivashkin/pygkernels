@@ -1,6 +1,9 @@
+from collections.abc import Hashable
+
+import networkx as nx
 import numpy as np
 from scipy.linalg import expm
-from scipy.sparse import issparse
+from scipy.sparse import csr_array, issparse
 from sklearn.utils import deprecated
 
 
@@ -12,6 +15,27 @@ def normalize(dm):
 def get_dense(A):
     A = A.toarray() if issparse(A) else np.asarray(A)
     return A.astype(np.float64) if A.dtype.kind in "ub" else A
+
+
+def read_graph(A):
+    if not hasattr(A, "nodes"):
+        A = csr_array(A) if issparse(A) else get_dense(A)
+        return A, range(A.shape[0])
+    if A.is_directed():
+        raise ValueError("The graph is directed. Give an undirected one, or a matrix to a measure of directed edges")
+    return csr_array(nx.to_scipy_sparse_array(A, dtype=np.float64)), list(A)
+
+
+def find_nodes(names, nodes):
+    if isinstance(names, range) or isinstance(nodes, slice):
+        return np.atleast_1d(np.arange(len(names))[nodes])
+    index = {name: i for i, name in enumerate(names)}
+    single = isinstance(nodes, (str, int)) or (isinstance(nodes, Hashable) and nodes in index)
+    nodes = [nodes] if single else list(nodes)
+    missing = [name for name in nodes if name not in index]
+    if missing:
+        raise KeyError(f"There are no nodes {missing[:5]} in the graph")
+    return np.array([index[name] for name in nodes], dtype=int)
 
 
 def get_D(A):

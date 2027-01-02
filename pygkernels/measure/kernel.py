@@ -2,7 +2,7 @@ from abc import ABC
 from functools import cached_property
 
 import numpy as np
-from scipy.sparse import csr_array, diags_array, issparse
+from scipy.sparse import csr_array, diags_array
 
 from pygkernels.measure import scaler
 from . import shortcuts as h
@@ -17,7 +17,7 @@ class Kernel(ABC):
     def __init__(self, A: np.ndarray, **parent_params):
         assert not (self._parent_distance_class and self._parent_kernel_class)
         assert not parent_params or self._parent_distance_class or self._parent_kernel_class
-        A = csr_array(A) if issparse(A) else h.get_dense(A)
+        A, self.nodes = h.read_graph(A)
         self._parent_kernel, self._parent_distance = None, None
         if self._parent_distance_class:
             self._parent_distance = self._parent_distance_class(A, **parent_params)
@@ -48,9 +48,9 @@ class Kernel(ABC):
 
     def get_rows(self, param, nodes, rtol=1e-8, n_jobs=1):
         kernel, log = (self._parent_kernel, True) if self._parent_kernel else (self, False)
-        walk = kernel._get_walk(param)
+        nodes, walk = h.find_nodes(self.nodes, nodes), kernel._get_walk(param)
         if walk is None:
-            return self.get_K(param)[np.atleast_1d(nodes)]
+            return self.get_K(param)[nodes]
         return w.rows(walk, nodes, rtol, log, n_jobs)
 
     def get_K(self, param):

@@ -114,6 +114,18 @@ partition = estimator.predict(K, A=A)
 ```
 k-means runs several times and keeps the partition with the highest modularity. If edges between the clusters may be denser than inside them, use `KKMeans(n_clusters=2, init_measure="likelihood")`.
 
+#### Graphs of networkx:
+Every measure takes an undirected networkx graph as well as a matrix. `kernel.nodes` has the names of the nodes in the order of rows and columns, and `get_rows` takes names.
+```python
+kernel = logComm_H(G)
+partition = KKMeans(n_clusters=2).predict(kernel.get_K(param=0.1), A=kernel.A)
+clusters = dict(zip(kernel.nodes, partition))
+
+row = kernel.get_rows(0.1, nodes=["ann"])[0]
+similarity = dict(zip(kernel.nodes, row))
+```
+The attribute `weight` of an edge is its strength: a larger weight brings nodes closer, and an edge without it has weight 1.
+
 #### Large graphs, rows for a few nodes:
 The matrix of all pairs does not fit in memory for more than some ten thousand nodes. `get_rows` gives the rows of it for chosen nodes, the same numbers as `get_K(param)[nodes]`, from a sparse matrix.
 ```python
