@@ -47,8 +47,7 @@ def ewlog(K):
     logK = element-wise log(K)
     """
     mask = K <= 0
-    K[mask] = 1
-    logK = np.log(K)
+    logK = np.log(np.where(mask, 1, K))
     logK[mask] = -np.inf
     return logK
 
