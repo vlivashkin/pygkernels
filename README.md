@@ -114,6 +114,18 @@ partition = estimator.predict(K, A=A)
 ```
 k-means runs several times and keeps the partition with the highest modularity. If edges between the clusters may be denser than inside them, use `KKMeans(n_clusters=2, init_measure="likelihood")`.
 
+#### Large graphs, rows for a few nodes:
+The matrix of all pairs does not fit in memory for more than some ten thousand nodes. `get_rows` gives the rows of it for chosen nodes, the same numbers as `get_K(param)[nodes]`, from a sparse matrix.
+```python
+import scipy.sparse
+from pygkernels.measure import logPPR_H
+
+A = scipy.sparse.load_npz('graph.npz')
+K = logPPR_H(A).get_rows(0.85, nodes=[5, 17, 99])  # 3 rows, one column for each node of the graph
+nearest = K.argsort(axis=1)[:, :-21:-1]  # the node itself and the 19 nearest to it
+```
+It works without the full matrix for Katz, Comm, DF, For, Abs, Heat, NHeat, PPR, ModifPPR, HeatPR and their logarithms, on undirected graphs. `rtol` is the relative error of every entry, also of the smallest: 1e-8 by default. The number of steps grows when PPR has α near 1 and when Heat meets a node with many edges. For Comm, Heat and DF with a large parameter `get_K` of some measures leaves out a part which does not change the distances; `get_rows` keeps it.
+
 #### Extra data about the nodes:
 Kernels of the same nodes can be added: the kernel of a graph and a kernel of attributes, coordinates, order, or another graph. `combine_kernels` brings them to the same scale first, so that `weights` can be compared.
 ```python

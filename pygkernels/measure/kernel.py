@@ -2,9 +2,11 @@ from abc import ABC
 from functools import cached_property
 
 import numpy as np
+from scipy.sparse import csr_array, diags_array, issparse
 
 from pygkernels.measure import scaler
 from . import shortcuts as h
+from . import walk as w
 
 
 class Kernel(ABC):
@@ -15,17 +17,41 @@ class Kernel(ABC):
     def __init__(self, A: np.ndarray, **parent_params):
         assert not (self._parent_distance_class and self._parent_kernel_class)
         assert not parent_params or self._parent_distance_class or self._parent_kernel_class
-        A = h.get_dense(A)
+        A = csr_array(A) if issparse(A) else h.get_dense(A)
+        self._parent_kernel, self._parent_distance = None, None
         if self._parent_distance_class:
-            self._parent_kernel = None
             self._parent_distance = self._parent_distance_class(A, **parent_params)
             self._default_scaler = self._parent_distance._default_scaler
         elif self._parent_kernel_class:
             self._parent_kernel = self._parent_kernel_class(A, **parent_params)
-            self._parent_distance = None
             self._default_scaler = self._default_scaler or self._parent_kernel._default_scaler
         self.scaler: scaler.Scaler = self._default_scaler(A)
-        self.A = A
+        self._A = A
+
+    @cached_property
+    def A(self):
+        return h.get_dense(self._A)
+
+    @cached_property
+    def _graph(self):
+        return w.check_graph(self._A)
+
+    @cached_property
+    def _degrees(self):
+        d = self._graph.sum(axis=1)
+        if np.any(d == 0):
+            raise ValueError("There are nodes without edges")
+        return d
+
+    def _get_walk(self, param):
+        return None
+
+    def get_rows(self, param, nodes, rtol=1e-8):
+        kernel, log = (self._parent_kernel, True) if self._parent_kernel else (self, False)
+        walk = kernel._get_walk(param)
+        if walk is None:
+            return self.get_K(param)[np.atleast_1d(nodes)]
+        return w.rows(walk, nodes, rtol, log)
 
     def get_K(self, param):
         if self._parent_distance:  # use D -> K transform
@@ -95,6 +121,11 @@ class Katz_H(Kernel):
         size = self.A.shape[0]
         return np.linalg.inv(np.eye(size) - t * self.A)
 
+    def _get_walk(self, t):
+        rho = self.scaler.rho
+        w.check_param(t * rho, 1)
+        return w.Walk(self._graph / rho, **w.geometric(t * rho))
+
 
 class For_H(Kernel):
     name, _default_scaler = "For", scaler.FractionByDegreeWide
@@ -105,6 +136,11 @@ class For_H(Kernel):
         """
         size = self.A.shape[0]
         return np.linalg.inv(np.eye(size) + t * h.get_L(self.A))
+
+    def _get_walk(self, t):
+        w.check_param(t)
+        leave = 1 / (1 + t * self._graph.sum(axis=1))
+        return w.Walk(w.scale_rows(self._graph, t * leave), weight=lambda k: 1.0, left=leave)
 
 
 class Abs_H(For_H):
@@ -120,6 +156,11 @@ class Abs_H(For_H):
         """
         return super().get_K(1 / t) / t
 
+    def _get_walk(self, t):
+        walk = super()._get_walk(1 / t)
+        walk.left = walk.left / t
+        return walk
+
 
 class Comm_H(SpectralKernel):
     name, _default_scaler = "Comm", scaler.FractionByDegreeWide
@@ -130,13 +171,23 @@ class Comm_H(SpectralKernel):
         """
         return h.expm_shifted(t * self.A)
 
+    @cached_property
+    def _rho(self):
+        return scaler.spectral_radius(self._graph)
+
+    def _get_walk(self, t):
+        w.check_param(t)
+        return w.Walk(
+            self._graph / self._rho, **{**w.exponential(t * self._rho), "rest": None}, log_factor=t * self._rho
+        )
+
 
 class Heat_H(SpectralKernel):
     name, _default_scaler = "Heat", scaler.FractionByDegreeWide
 
-    def __init__(self, A: np.ndarray):
-        super().__init__(A)
-        self.L = h.get_L(self.A)
+    @cached_property
+    def L(self):
+        return h.get_L(self.A)
 
     def _get_M(self):
         return -self.L
@@ -151,21 +202,35 @@ class Heat_H(SpectralKernel):
         d_max = np.max(np.diagonal(self.L))
         return h.expm_shifted(t * (d_max * np.eye(len(self.L)) - self.L), t * d_max)
 
+    def _get_walk(self, t):
+        w.check_param(t)
+        d = self._graph.sum(axis=1)
+        M = csr_array((self._graph + diags_array(d.max() - d)) / d.max())
+        return w.Walk(M, **w.exponential(t * d.max()))
+
 
 class NHeat_H(Kernel):
     name, _default_scaler = "NHeat", scaler.FractionWide
 
-    def __init__(self, A: np.ndarray):
-        super().__init__(A)
-        self.nL = h.get_normalized_L(self.A)
+    @cached_property
+    def nL(self):
+        return h.get_normalized_L(self.A)
+
+    @cached_property
+    def nA(self):
         d = np.sum(self.A, axis=0)
-        self.nA = self.A / np.sqrt(np.outer(d, d))
+        return self.A / np.sqrt(np.outer(d, d))
 
     def get_K(self, t):
         """
         H0 = exp(-t*nL)
         """
         return h.expm_shifted(t * self.nA, t)
+
+    def _get_walk(self, t):
+        w.check_param(t)
+        d = self._degrees
+        return w.Walk(w.scale_rows(self._graph, 1 / d), **w.exponential(t), left=d**-0.5, right=d**0.5)
 
 
 class SCT_H(CT_H):
@@ -229,10 +294,13 @@ class SCCT_H(CCT_H):
 class PPR_H(Kernel):
     name, _default_scaler = "PPR", scaler.Linear
 
-    def __init__(self, A: np.ndarray):
-        super().__init__(A)
-        self.I = np.eye(A.shape[0])
-        self.P = h.get_P(self.A)
+    @cached_property
+    def I(self):
+        return np.eye(self.A.shape[0])
+
+    @cached_property
+    def P(self):
+        return h.get_P(self.A)
 
     def get_K(self, alpha):
         """
@@ -240,13 +308,18 @@ class PPR_H(Kernel):
         """
         return np.linalg.inv(self.I - alpha * self.P)
 
+    def _get_walk(self, alpha):
+        w.check_param(alpha, 1)
+        d = self._degrees
+        return w.Walk(w.scale_rows(self._graph, 1 / d), **w.geometric(alpha), left=1 / d, right=d)
+
 
 class ModifPPR_H(Kernel):
     name, _default_scaler = "ModifPPR", scaler.LinearWide
 
-    def __init__(self, A: np.ndarray):
-        super().__init__(A)
-        self.D = h.get_D(self.A)
+    @cached_property
+    def D(self):
+        return h.get_D(self.A)
 
     def get_K(self, alpha):
         """
@@ -254,20 +327,33 @@ class ModifPPR_H(Kernel):
         """
         return np.linalg.inv(self.D - alpha * self.A)
 
+    def _get_walk(self, alpha):
+        w.check_param(alpha, 1)
+        d = self._degrees
+        return w.Walk(w.scale_rows(self._graph, 1 / d), **w.geometric(alpha), left=1 / d)
+
 
 class HeatPR_H(Kernel):
     name, _default_scaler = "HeatPR", scaler.FractionWide
 
-    def __init__(self, A: np.ndarray):
-        super().__init__(A)
-        self.I = np.eye(A.shape[0])
-        self.P = h.get_P(self.A)
+    @cached_property
+    def I(self):
+        return np.eye(self.A.shape[0])
+
+    @cached_property
+    def P(self):
+        return h.get_P(self.A)
 
     def get_K(self, t):
         """
         H = expm(-t(I - P))
         """
         return h.expm_shifted(t * self.P, t)
+
+    def _get_walk(self, t):
+        w.check_param(t)
+        d = self._degrees
+        return w.Walk(w.scale_rows(self._graph, 1 / d), **w.exponential(t), left=1 / d, right=d)
 
 
 class DF_H(SpectralKernel):
@@ -297,3 +383,7 @@ class DF_H(SpectralKernel):
             tA_k = tA_k.dot(tA)
             K += tA_k / self.dfac[i]
         return K
+
+    def _get_walk(self, t):
+        w.check_param(t)
+        return w.Walk(self._graph, weight=lambda k: float(t) ** k / self.dfac[k], last=self.n_iter - 1)

@@ -1,6 +1,16 @@
 from abc import ABC
 
 import numpy as np
+from scipy.sparse import issparse
+from scipy.sparse.linalg import eigsh
+
+
+def spectral_radius(A):
+    if not issparse(A):
+        return np.max(np.abs(np.linalg.eigvals(A)))
+    if A.shape[0] <= 500 or abs(A - A.T).sum() > 1e-12 * abs(A).sum():
+        return spectral_radius(A.toarray())
+    return eigsh(A.astype(np.float64), k=1, v0=np.ones(A.shape[0]), return_eigenvectors=False)[0]
 
 
 class Scaler(ABC):
@@ -40,8 +50,7 @@ class LinearLog(Scaler):  # logPPR
 class AlphaToT(Scaler):  # α > 0 -> 0 < t < α^{-1}
     def __init__(self, A: np.ndarray = None):
         super().__init__(A)
-        cfm = np.linalg.eigvals(self.A)
-        self.rho = np.max(np.abs(cfm))
+        self.rho = spectral_radius(self.A)
 
     def scale(self, alpha):
         return 1 / ((1 / alpha + self.rho + self.eps) + self.eps)
@@ -50,8 +59,7 @@ class AlphaToT(Scaler):  # α > 0 -> 0 < t < α^{-1}
 class Rho(Scaler):
     def __init__(self, A: np.ndarray = None):
         super().__init__(A)
-        cfm = np.linalg.eigvals(self.A)
-        self.rho = np.max(np.abs(cfm))
+        self.rho = spectral_radius(self.A)
 
     def scale(self, t):
         return t / (self.rho + self.eps)
@@ -90,7 +98,7 @@ class FractionByDegree(Scaler):  # DF, for bigger t it has large negative eigenv
 
     def __init__(self, A: np.ndarray = None):
         super().__init__(A)
-        self.mean_degree = np.sum(A) / len(A)
+        self.mean_degree = A.sum() / A.shape[0]
 
     def scale(self, t):
         return t / (1.0 - t + self.eps) / self.mean_degree
