@@ -13,6 +13,8 @@ class Distance(ABC):
     _parent_kernel_class = None
 
     def __init__(self, A):
+        A, self.nodes = h.read_graph(A)
+        A = h.get_dense(A)
         if self._parent_kernel_class:
             self._parent_kernel = self._parent_kernel_class(A)
             self._default_scaler = self._parent_kernel._default_scaler
@@ -35,8 +37,8 @@ class SP_D(Distance):
     name, _default_scaler = "SP", scaler.Linear
 
     def get_D(self, param):
-        with np.errstate(divide="ignore", invalid="ignore"):
-            A = np.divide(1.0, self.A, where=lambda x: x != 0)
+        A = np.full(self.A.shape, np.inf)
+        np.divide(1.0, self.A, out=A, where=self.A != 0)
         return np.array(shortest_path(A, directed=False), dtype=np.float64)
 
 
@@ -73,11 +75,11 @@ class RSP_vanilla_like(Distance, ABC):
         """
         super().__init__(A)
 
-        self.size = A.shape[0]
+        self.size = self.A.shape[0]
         self.e = np.ones((self.size, 1))
         self.I = np.eye(self.size)
-        self.Pref = h.get_P(A)
-        self.C = shortest_path(A, directed=False)
+        self.Pref = h.get_P(self.A)
+        self.C = shortest_path(self.A, directed=False)
 
     def WZ(self, beta):
         W = self.Pref * np.exp(-beta * self.C)
@@ -128,7 +130,11 @@ class FE_vanilla_D(RSP_vanilla_like):
 
 # From https://github.com/jmmcd/GPDistance
 class _RSP_like(Distance, ABC):
-    def __init__(self, A):
+    def __init__(self, A, C=None):
+        """
+        A: weights of edges, they give the probabilities of steps
+        C: costs of edges, 1/A by default. Only the costs of existing edges are used
+        """
         super().__init__(A)
 
         max = np.finfo("d").max
@@ -139,7 +145,7 @@ class _RSP_like(Distance, ABC):
         # can't explain why beta being floating-point is related to the
         # problem. Anyway, this also converts in case it was a matrix, or
         # was sparse.
-        A = np.array(A, dtype=np.float)
+        A = np.array(self.A, dtype=float)
 
         A[A < eps] = 0.0
         self.n, m = A.shape
@@ -149,6 +155,11 @@ class _RSP_like(Distance, ABC):
         self.C = A.copy()
         self.C[A >= eps] = 1.0 / A[A >= eps]
         self.C[A < eps] = max
+        if C is not None:
+            C = np.array(h.get_dense(C), dtype=float)
+            if C.shape != A.shape or np.any(C[A >= eps] <= 0):
+                raise ValueError("Costs must have the shape of A and be positive on its edges")
+            self.C[A >= eps] = C[A >= eps]
 
         self.onesT = np.ones((self.n, 1))
         self.I = np.eye(self.n)
@@ -180,7 +191,7 @@ class RSP_D(_RSP_like):
 
         indx = (numerator > 0) & (Z > 0)
         D_nonabs[indx] = numerator[indx] / Z[indx]
-        D_nonabs[~indx] = np.infty
+        D_nonabs[~indx] = np.inf
         # D_nonabs above actually gives the expected costs of non-hitting paths
         # from i to j.
 
@@ -191,7 +202,7 @@ class RSP_D(_RSP_like):
         diag_D = np.dot(self.onesT, np.diag(D_nonabs).reshape((1, self.n)))
         indx = ~np.isinf(diag_D)
         C_RSP[indx] = D_nonabs[indx] - diag_D[indx]
-        C_RSP[~indx] = np.infty
+        C_RSP[~indx] = np.inf
 
         # symmetrization
         D_RSP = 0.5 * (C_RSP + C_RSP.T)
@@ -214,9 +225,8 @@ class FE_D(_RSP_like):
 
         # If there any 0 values in Zh (because of isolated nodes), taking
         # log will raise a divide-by-zero error -- ignore it
-        np.seterr(divide="ignore")
-        FE = -np.log(Zh) / beta
-        np.seterr(divide="raise")
+        with np.errstate(divide="ignore"):
+            FE = -np.log(Zh) / beta
         D_FE = 0.5 * (FE + FE.T)
 
         # Just in case, set diagonals to zero:

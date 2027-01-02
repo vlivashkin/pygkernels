@@ -1,7 +1,7 @@
 from sklearn.utils import deprecated
 
 from pygkernels.measure import scaler, kernel, distance
-from pygkernels.measure.distance import Distance, SP_D, CT_D
+from pygkernels.measure.distance import Distance
 from pygkernels.measure.kernel import Kernel, CT_H
 
 
@@ -20,58 +20,40 @@ class SPCT_H(Kernel):
 
 
 class logKatz_H(Kernel):
-    name, _parent_kernel_class = "logKatz", kernel.Katz_H
+    name, _parent_kernel_class, _default_scaler = "logKatz", kernel.Katz_H, scaler.RhoLog
 
 
 class logFor_H(Kernel):
-    name, _parent_kernel_class = "logFor", kernel.For_H
+    name, _parent_kernel_class, _default_scaler = "logFor", kernel.For_H, scaler.FractionByDegreeLog
 
 
 class logComm_H(Kernel):
-    name, _parent_kernel_class = "logComm", kernel.Comm_H
+    name, _parent_kernel_class, _default_scaler = "logComm", kernel.Comm_H, scaler.FractionByDegreeLog
 
 
 class logHeat_H(Kernel):
-    name, _parent_kernel_class = "logHeat", kernel.Heat_H
+    name, _parent_kernel_class, _default_scaler = "logHeat", kernel.Heat_H, scaler.FractionByDegreeLog
 
 
-class logNHeat_H(Kernel):
-    name, _parent_kernel_class = "logNHeat", kernel.NHeat_H
+class logNHeat_H(Kernel):  # log(HeatPR) has the same distances, it differs by log(d_j / d_i) / 2 only
+    name, _parent_kernel_class, _default_scaler = "logNHeat", kernel.NHeat_H, scaler.FractionLog
 
 
-class logPPR_H(Kernel):
-    name, _parent_kernel_class = "logPPR", kernel.PPR_H
-
-
-class logModifPPR_H(Kernel):
-    name, _parent_kernel_class = "logModifPPR", kernel.ModifPPR_H
-
-
-class logHeatPR_H(Kernel):
-    name, _parent_kernel_class = "logHeatPR", kernel.HeatPR_H
+class logPPR_H(Kernel):  # log(ModifPPR) has the same distances, it differs by log(d_j) only
+    name, _parent_kernel_class, _default_scaler = "logPPR", kernel.PPR_H, scaler.LinearLog
 
 
 class logDF_H(Kernel):
-    name, _parent_kernel_class = "logDF", kernel.DF_H
+    name, _parent_kernel_class, _default_scaler = "logDF", kernel.DF_H, scaler.FractionByDegreeLog
 
 
 class logAbs_H(Kernel):
-    name, _parent_kernel_class = "logAbs", kernel.Abs_H
+    name, _parent_kernel_class, _default_scaler = "logAbs", kernel.Abs_H, scaler.FractionByDegreeLogReciprocal
 
 
 # DISTANCES (distances derived from kernels)
 class SPCT_D(Distance):
-    name, _default_scaler = "SP-CT", scaler.Linear
-
-    def __init__(self, A):
-        super().__init__(A)
-
-        self.D_SP = SP_D(A).get_D(-1)
-        self.D_CT = 2 * CT_D(A).get_D(-1)
-
-    def get_D(self, lmbda):
-        # when lambda = 0 this is CT, when lambda = 1 this is SP
-        return lmbda * self.D_SP + (1.0 - lmbda) * self.D_CT
+    name, _parent_kernel_class = "SP-CT", SPCT_H
 
 
 class Katz_D(Distance):
@@ -134,16 +116,8 @@ class ModifPPR_D(Distance):
     name, _parent_kernel_class = "ModifPPR", kernel.ModifPPR_H
 
 
-class logModifPPR_D(Distance):
-    name, _parent_kernel_class = "logModifPPR", logModifPPR_H
-
-
 class HeatPR_D(Distance):
     name, _parent_kernel_class = "HeatPR", kernel.HeatPR_H
-
-
-class logHeatPR_D(Distance):
-    name, _parent_kernel_class = "logHeatPR", logHeatPR_H
 
 
 class DF_D(Distance):
@@ -159,16 +133,12 @@ class Abs_D(Distance):
 
 
 class logAbs_D(Distance):
-    name, _parent_kernel_class = "Abs", logAbs_H
+    name, _parent_kernel_class = "logAbs", logAbs_H
 
 
 # K KERNELS (kernels derived from distances)
 class SP_K(Kernel):
     name, _parent_distance_class = "SP K", distance.SP_D
-
-
-class SPCT_K(Kernel):
-    name, _parent_distance_class = "SP-CT K", SPCT_D
 
 
 @deprecated()

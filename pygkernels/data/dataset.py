@@ -23,6 +23,7 @@ class Datasets:
             self._meta = json.load(f)
 
         self._paths = {
+            "adjnoun": "adjnoun.gml",
             "cora_AI": "cora_subset/Artificial_Intelligence.gml",
             "cora_AI_ML": "cora_subset/Artificial_Intelligence__Machine_Learning.gml",
             "cora_DS_AT": "cora_subset/Data_Structures__Algorithms_and_Theory.gml",
@@ -38,6 +39,8 @@ class Datasets:
             "eu-core": "eu-core.gml",
             "eurosis": "eurosis.gml",
             "football": "football.gml",
+            "hypocotyl": "hypocotyl.gml",
+            "itc99_b04": "itc99_b04.gml",
             "karate": "karate.gml",
             "news_2cl1": "newsgroup/news_2cl1.gml",
             "news_2cl2": "newsgroup/news_2cl2.gml",
@@ -59,8 +62,11 @@ class Datasets:
             "news_5cl3_0.1": "newsgroup_0.1/news_5cl3_0.1.gml",
             "polblogs": "polblogs.gml",
             "polbooks": "polbooks.gml",
+            "punta_banda": "punta_banda.gml",
+            "sp_office_2015": "sp_office_2015.gml",
             "sp_school_day_1": "sp_school/sp_school_day_1.gml",
             "sp_school_day_2": "sp_school/sp_school_day_2.gml",
+            "wiki_science": "wiki_science.gml",
         }
 
         self._loaded_datasets = {}
@@ -104,4 +110,6 @@ class Datasets:
         return self._loaded_datasets[name]
 
     def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
         return self[name]

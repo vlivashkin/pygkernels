@@ -34,9 +34,7 @@ from .produced import (
     PPR_D,
     logPPR_D,
     ModifPPR_D,
-    logModifPPR_D,
     HeatPR_D,
-    logHeatPR_D,
     SPCT_H,
     logKatz_H,
     logFor_H,
@@ -44,14 +42,11 @@ from .produced import (
     logHeat_H,
     logNHeat_H,
     logPPR_H,
-    logModifPPR_H,
-    logHeatPR_H,
     SP_K,
     RSP_K,
     FE_K,
     RSP_vanilla_K,
     FE_vanilla_K,
-    SPCT_K,
     logDF_D,
     DF_D,
     logDF_H,
@@ -59,8 +54,10 @@ from .produced import (
     logAbs_D,
     logAbs_H,
 )
+from .shortcuts import combine_kernels
 
 __all__ = [
+    "combine_kernels",
     # Distances
     "SP_D",
     "CT_D",
@@ -84,9 +81,7 @@ __all__ = [
     "PPR_D",
     "logPPR_D",
     "ModifPPR_D",
-    "logModifPPR_D",
     "HeatPR_D",
-    "logHeatPR_D",
     "DF_D",
     "logDF_D",
     "Abs_D",
@@ -109,16 +104,13 @@ __all__ = [
     "PPR_H",
     "logPPR_H",
     "ModifPPR_H",
-    "logModifPPR_H",
     "HeatPR_H",
-    "logHeatPR_H",
     "DF_H",
     "logDF_H",
     "Abs_H",
     "logAbs_H",
     # K kernels (kernels derived from distances)
     "SP_K",
-    "SPCT_K",
     "RSP_vanilla_K",
     "RSP_K",
     "FE_vanilla_K",
@@ -128,6 +120,8 @@ __all__ = [
     "kernels",
 ]
 
+# All measures, each of them once. Abs and logAbs are not here, they are For and logFor with another parameter.
+# FE is logPPR on graphs without weights, but not on graphs with weights, so it is here
 distances: List[Type[Distance]] = [
     Katz_D,
     logKatz_D,
@@ -146,13 +140,9 @@ distances: List[Type[Distance]] = [
     PPR_D,
     logPPR_D,
     ModifPPR_D,
-    logModifPPR_D,
     HeatPR_D,
-    logHeatPR_D,
     DF_D,
     logDF_D,
-    Abs_D,
-    logAbs_D,
     SPCT_D,
 ]
 kernels: List[Type[Kernel]] = [
@@ -173,12 +163,8 @@ kernels: List[Type[Kernel]] = [
     PPR_H,
     logPPR_H,
     ModifPPR_H,
-    logModifPPR_H,
     HeatPR_H,
-    logHeatPR_H,
     DF_H,
     logDF_H,
-    Abs_H,
-    logAbs_H,
     SPCT_H,
 ]

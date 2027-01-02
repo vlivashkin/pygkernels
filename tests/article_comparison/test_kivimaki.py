@@ -12,7 +12,7 @@ import numpy as np
 from pygkernels import util
 from pygkernels.cluster import KKMeans
 from pygkernels.data import Samples, Datasets
-from pygkernels.measure import SPCT_D, logFor_D, RSP_D, FE_D, RSP_K, FE_K, logFor_H, SPCT_K, SCT_H
+from pygkernels.measure import SPCT_D, logFor_D, RSP_D, FE_D, RSP_K, FE_K, logFor_H, SPCT_H, SCT_H
 
 
 class TestFigure2Comparison(unittest.TestCase):
@@ -117,7 +117,7 @@ class TestTable2(unittest.TestCase):
 
         for result in results:
             self.assertTrue(
-                np.isclose(result["test_nmi"], result["true_nmi"], atol=10.0),
+                np.isclose(result["test_nmi"], result["true_nmi"], atol=0.1),
                 f'{result["graph_name"]}, {result["measure_name"]}: '
                 f'ours:{result["test_nmi"]:.3f} != gt:{result["true_nmi"]:.3f}, diff:{result["diff"]:.3f}',
             )
@@ -132,7 +132,7 @@ class TestTable2(unittest.TestCase):
         self._newsgroup_results(logFor_H, 0.95, 2)
 
     def test_SPCT(self):
-        self._newsgroup_results(SPCT_K, 1, 3)
+        self._newsgroup_results(SPCT_H, 1, 3)
 
     def test_SCT(self):
         self._newsgroup_results(SCT_H, 26, 4)

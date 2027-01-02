@@ -310,4 +310,4 @@ def preddict2list(y):
 
 
 def sns1(y_true, y_pred):
-    return SokalAndSneath1().score(y_true, y_pred.tolist())
+    return SokalAndSneath1().score(y_true.tolist() if isinstance(y_true, np.ndarray) else y_true, y_pred.tolist())

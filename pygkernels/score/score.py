@@ -102,15 +102,32 @@ def modularity(A: np.array, partition):
     """
     Simplified version only for undirected graphs
     """
+    A = A + np.diag(np.diagonal(A))
     n_edges = np.sum(A)
     degrees = np.sum(A, axis=1, keepdims=True)
 
-    Q_items = A + np.diagonal(A) - degrees.dot(degrees.T) / n_edges
+    Q_items = A - degrees.dot(degrees.T) / n_edges
     Q = 0
     for class_name in set(partition):
         mask = np.array(partition) == class_name
         Q += np.sum(Q_items[mask][:, mask])
     return Q / n_edges
+
+
+def likelihood(A: np.array, partition):
+    """
+    Log-likelihood of the degree-corrected stochastic block model divided by the sum of A, without the terms which
+    do not depend on the partition. Only for undirected graphs
+    Karrer, Newman: Stochastic blockmodels and community structure in networks, https://arxiv.org/abs/1008.3926
+    """
+    A = A + np.diag(np.diagonal(A))
+    _, labels = np.unique(partition, return_inverse=True)
+    U = np.eye(labels.max() + 1)[labels]
+    p = U.T.dot(A).dot(U)
+    p /= np.sum(p)
+    expected = np.outer(p.sum(axis=1), p.sum(axis=0))
+    mask = p > 0
+    return np.sum(p[mask] * np.log(p[mask] / expected[mask]))
 
 
 def _create_krondecker(partition):

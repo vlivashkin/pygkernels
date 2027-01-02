@@ -8,6 +8,7 @@ import numpy as np
 from joblib import Parallel, delayed
 from tqdm import tqdm
 
+from pygkernels.score import likelihood
 from pygkernels.util import ddict2dict
 
 d3_category20 = [
@@ -65,9 +66,7 @@ d3_colors = {
     "PPR": d3_category20[14],
     "logPPR": d3_category20[15],
     "ModifPPR": d3_category20[16],
-    "logModifPPR": d3_category20[17],
     "HeatPR": d3_category20[18],
-    "logHeatPR": d3_category20[19],
     "DF": d3_category20[20],
     "logDF": d3_category20[21],
     "Abs": d3_category20[22],
@@ -86,7 +85,7 @@ class ParallelByGraphs:
         self.scorer = scorer
         self.params_flat = (
             params_flat
-            if type(params_flat) == list or type(params_flat) == np.array
+            if type(params_flat) == list or type(params_flat) == np.ndarray
             else np.linspace(0, 1, params_flat)
         )
         self.progressbar = progressbar
@@ -96,7 +95,7 @@ class ParallelByGraphs:
     def _calc_param(self, param_flat, kernel, estimator, y_true):
         param = kernel.scaler.scale(param_flat)
         K = kernel.get_K(param)
-        y_pred = estimator.fit_predict(K)
+        y_pred = estimator.fit_predict(K, A=kernel.A)
         score = self.scorer(y_true, y_pred)
         return score
 
@@ -178,6 +177,27 @@ class ParallelByGraphs:
         return np.array(x), np.array(y), np.array(error)
 
 
+def choose_param(estimator, kernel, params_flat=np.array([1, 3, 5, 7, 8, 10, 12, 14]) / 15):
+    """
+    Clustering without a known parameter of the measure: tries several points of its scale and keeps the partition with
+    the highest likelihood. The points are the same for all measures and graphs.
+    Returns the partition and the parameter, kernel.get_K(param) gives the same matrix again
+    """
+    best_labels, best_param, best_quality = None, None, -np.inf
+    for param_flat in params_flat:
+        param = kernel.scaler.scale(param_flat)
+        K = kernel.get_K(param)
+        if not np.all(np.isfinite(K)):
+            continue
+        labels = estimator.fit_predict(K, A=kernel.A)
+        quality = likelihood(kernel.A, labels)
+        if quality > best_quality:
+            best_labels, best_param, best_quality = labels, param, quality
+    if best_labels is None:
+        raise ValueError(f"{kernel.name}: no finite kernel at these points")
+    return best_labels, best_param
+
+
 def plot_ax(ax, name, x, y, error, color1, color2):
     ax.plot(x, y, color=color1, label=name)
     low_error = y - error
@@ -233,7 +253,7 @@ class RejectCurve:
                 increment = 0, 1
             tpr.append(tpr[-1] + increment[0])
             fpr.append(fpr[-1] + increment[1])
-        return np.array(fpr, dtype=np.float) / fpr[-1], np.array(tpr, dtype=np.float) / tpr[-1]
+        return np.array(fpr, dtype=float) / fpr[-1], np.array(tpr, dtype=float) / tpr[-1]
 
     def perform(self, n_graphs, need_shuffle=True):
         results = defaultdict(lambda: defaultdict(lambda: list()))

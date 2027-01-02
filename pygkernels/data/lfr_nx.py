@@ -58,7 +58,6 @@ class LFRGenerator(GraphGenerator):
         n = G.number_of_nodes()
         average_degree = 2 * G.number_of_edges() / n
         node_degrees = [d for n, d in G.degree()]
-        min_degree = np.min(node_degrees)
         max_degree = np.max(node_degrees)
         tau1 = power_law(node_degrees, 17)
 
@@ -72,7 +71,7 @@ class LFRGenerator(GraphGenerator):
         tau2 = power_law(community_sizes, 200)
 
         return LFRGenerator(
-            n, tau1, tau2, mu, average_degree, min_degree, max_degree, min_community, max_community, name=name
+            n, tau1, tau2, mu, average_degree, None, max_degree, min_community, max_community, name=name
         )
 
     def generate_info(self, n_graphs=None):

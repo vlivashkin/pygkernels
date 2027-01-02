@@ -4,13 +4,21 @@ import torch
 from pygkernels.cluster.base import torch_func
 
 
+def _distances(h, K):
+    """
+    [k, n] matrix of (h_k - e_i)^T K (h_k - e_i) = h_k^T K h_k - h_k^T K e_i - e_i^T K h_k + K_ii
+    """
+    hK = h.mm(K)
+    return torch.sum(hK * h, dim=1, keepdim=True) - hK - h.mm(K.t()) + torch.diagonal(K)
+
+
 def _hKh(hk, ei, K):
     hk_ei = hk - ei
     return torch.einsum("i,ij,j->", [hk_ei, K, hk_ei])
 
 
 def _inertia(h, e, K, labels):
-    h_e = h.gather(0, labels[None]) - e
+    h_e = h[labels] - e
     return torch.einsum("ki,ij,kj->", [h_e, K, h_e])
 
 
@@ -18,10 +26,11 @@ def _modularity(A, labels):
     """
     Simplified version only for undirected graphs
     """
+    A = A + torch.diag(torch.diagonal(A))
     n_edges = torch.sum(A)
     degrees = torch.sum(A, dim=1, keepdim=True)
 
-    Q_items = A + torch.diagonal(A) - degrees.mm(degrees.transpose(1, 0)) / n_edges
+    Q_items = A - degrees.mm(degrees.transpose(1, 0)) / n_edges
     Q = torch.Tensor([0]).to(Q_items.device)
     for class_name in range(torch.max(labels).item() + 1):
         mask = labels == class_name
@@ -38,15 +47,13 @@ def kmeanspp(K, n_clusters, device):
     assert ~torch.any(torch.isnan(K))
 
     n = K.shape[0]
-    e = torch.eye(n, dtype=torch.float32).to(device)
     h = torch.zeros((n_clusters, n), dtype=torch.float32).to(device)
 
     first_centroid = np.random.randint(n)
     h[0, first_centroid] = 1
     for c_idx in range(1, n_clusters):
-        h_e = h.unsqueeze(1) - e.unsqueeze(0)  # [k, n, n]
-        min_distances, _ = torch.min(torch.einsum("kni,ij,knj->kn", [h_e, K, h_e]), dim=0)
-        min_distances.pow_(2)
+        min_distances, _ = torch.min(_distances(h[:c_idx], K), dim=0)
+        min_distances.clamp_(min=0)  # already squared; negative if K is not positive semidefinite
         if torch.sum(min_distances) > 0:
             p = (min_distances / min_distances.sum()).cpu().numpy()
             assert np.isclose(np.sum(p), 1)
@@ -62,10 +69,9 @@ def predict(K, h, max_iter: int, A, device):
     n_clusters, n = h.shape
     e = torch.eye(n, dtype=torch.float32).to(device)
 
-    labels, success = torch.zeros((n,), dtype=torch.int64).to(device), True
+    labels, success = torch.full((n,), -1, dtype=torch.int64).to(device), True
     for _ in range(max_iter):
-        h_e = h.unsqueeze(1) - e.unsqueeze(0)  # [k, n, n]
-        l = torch.einsum("kni,ij,knj->kn", [h_e, K, h_e]).argmin(dim=0)
+        l = _distances(h, K).argmin(dim=0)
         if torch.all(labels == l):  # early stop
             break
         labels = l
@@ -97,7 +103,8 @@ def iterative_predict(K, h, max_iter: int, eps: float, A, device):
     nn = U.sum(dim=0, keepdim=True)
     if torch.any(nn == 0):  # bad start, rerun
         inertia = _inertia(h, e, K, l)
-        return l, inertia, False
+        modularity = _modularity(A, l) if A is not None else None
+        return l, inertia, modularity, False
     h = (U / nn).transpose(0, 1)
     nn = nn.squeeze()
 
@@ -129,4 +136,4 @@ def iterative_predict(K, h, max_iter: int, eps: float, A, device):
 
     inertia = _inertia(h, e, K, labels)
     modularity = _modularity(A, labels) if A is not None else None
-    return labels, inertia, modularity, ~np.isnan(inertia)
+    return labels, inertia, modularity, ~torch.isnan(inertia)

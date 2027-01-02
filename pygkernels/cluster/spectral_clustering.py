@@ -15,7 +15,10 @@ class SpectralClustering_rubanov(KernelEstimator):
         self.random_state = random_state
 
     def _max_ort(self, M):
-        val, vec = np.linalg.eig(M)
+        if np.allclose(M, M.T):
+            val, vec = np.linalg.eigh(M)  # eig can return complex vectors if eigenvalues are equal
+        else:
+            val, vec = [np.real_if_close(x) for x in np.linalg.eig(M)]  # numpy >= 2.5: always complex
         ind = np.argpartition(val, -self.n_clusters)[-self.n_clusters :]
         return vec[:, ind]
 

@@ -11,7 +11,7 @@ from pygkernels.cluster.base import KernelEstimator, REstimatorWrapper
 class KMeans_sklearn(KernelEstimator):
     name = "KMeans_sklearn"
 
-    def __init__(self, n_clusters, init="k-means++", algorithm="auto", n_init=10, random_state=None):
+    def __init__(self, n_clusters, init="k-means++", algorithm="lloyd", n_init=10, random_state=None):
         super().__init__(n_clusters)
         self.init = init
         self.algorithm = algorithm
