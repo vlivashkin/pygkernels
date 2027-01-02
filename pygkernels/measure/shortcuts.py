@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.linalg import expm
 from sklearn.utils import deprecated
 
 
@@ -40,6 +41,26 @@ def get_P(A):
     """
     D = get_D(A)
     return np.linalg.inv(D).dot(A)
+
+
+def expm_shifted(M, shift=0.0):
+    """
+    exp(M - shift * I)
+    """
+    size = M.shape[0]
+    norm = np.max(np.sum(np.abs(M), axis=1))
+    if np.any(M < 0) or not np.isfinite(norm):
+        return expm(M - shift * np.eye(size))
+    n_squarings = int(np.ceil(max(np.log2(size), np.log2(max(norm, 1e-300)) + 4)))
+    M = M / 2.0**n_squarings
+    K, M_k = np.eye(size), np.eye(size)
+    for k in range(1, 12):
+        M_k = M_k.dot(M) / k
+        K += M_k
+    K *= np.exp(-shift / 2.0**n_squarings)
+    for _ in range(n_squarings):
+        K = K.dot(K)
+    return K
 
 
 def ewlog(K):

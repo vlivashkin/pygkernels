@@ -2,7 +2,6 @@ from abc import ABC
 from functools import cached_property
 
 import numpy as np
-from scipy.linalg import expm
 
 from pygkernels.measure import scaler
 from . import shortcuts as h
@@ -128,7 +127,7 @@ class Comm_H(SpectralKernel):
         """
         H0 = exp(tA)
         """
-        return expm(t * self.A)  # if t < 30 else None
+        return h.expm_shifted(t * self.A)
 
 
 class Heat_H(SpectralKernel):
@@ -146,7 +145,10 @@ class Heat_H(SpectralKernel):
         H0 = exp(-tL)
         """
         R = self._get_small_R(t)
-        return expm(-t * self.L) if R is None else R / len(R)
+        if R is not None:
+            return R / len(R)
+        d_max = np.max(np.diagonal(self.L))
+        return h.expm_shifted(t * (d_max * np.eye(len(self.L)) - self.L), t * d_max)
 
 
 class NHeat_H(Kernel):
@@ -155,12 +157,14 @@ class NHeat_H(Kernel):
     def __init__(self, A: np.ndarray):
         super().__init__(A)
         self.nL = h.get_normalized_L(A)
+        d = np.sum(A, axis=0)
+        self.nA = A / np.sqrt(np.outer(d, d))
 
     def get_K(self, t):
         """
         H0 = exp(-t*nL)
         """
-        return expm(-t * self.nL)
+        return h.expm_shifted(t * self.nA, t)
 
 
 class SCT_H(CT_H):
@@ -262,7 +266,7 @@ class HeatPR_H(Kernel):
         """
         H = expm(-t(I - P))
         """
-        return expm(-t * (self.I - self.P))
+        return h.expm_shifted(t * self.P, t)
 
 
 class DF_H(SpectralKernel):

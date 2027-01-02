@@ -2,6 +2,7 @@ import unittest
 from itertools import combinations
 
 import numpy as np
+from scipy.linalg import expm
 from scipy.sparse.csgraph import shortest_path
 
 import pygkernels.measure.shortcuts as h
@@ -10,6 +11,7 @@ from pygkernels.cluster import KKMeans
 from pygkernels.cluster.kward import KWard
 from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels
 from pygkernels.measure import Abs_D, For_D, For_H, logAbs_D, logComm_H, logFor_D, logKatz_H
+from pygkernels.measure import logHeat_H, NHeat_H
 from pygkernels.measure import combine_kernels, FE_K, RSP_D, HeatPR_H, ModifPPR_H, logNHeat_D, logNHeat_H, logPPR_D, logPPR_H
 
 
@@ -73,6 +75,34 @@ class TestMeasures(unittest.TestCase):
         before = kernel.get_K().copy()
         kernel.get_logK(None)
         np.testing.assert_array_equal(kernel.get_K(), before)
+
+    def test_exponentials_of_far_nodes(self):
+        """On a chain exp(tA) between nodes at distance k is t^k / k! for small t"""
+        t, k = 1e-2, np.arange(60)
+        expected = k * np.log(t) - np.cumsum(np.log(np.maximum(k, 1)))
+        d = np.sum(Samples.big_chain, axis=0)
+        walk = -np.cumsum(np.log(np.r_[1, d[:59]]))
+        for kernel_class, logK in (
+            (logComm_H, expected),
+            (logHeat_H, expected),
+            (HeatPR_H, expected + walk),
+            (logNHeat_H, expected + walk + np.log(d[0] / d[k]) / 2),
+        ):
+            K = kernel_class(Samples.big_chain).get_K(t)[0, :60]
+            np.testing.assert_allclose(np.log(K) if kernel_class is HeatPR_H else K, logK, atol=0.03)
+
+    def test_exponentials_are_the_same_near(self):
+        A, _ = StochasticBlockModel(60, 2, p_in=0.3, p_out=0.1).generate_connected_graph(0)
+        L, d = h.get_L(A), np.sum(A, axis=0)
+        for t in (0.01, 1, 30):
+            for K, expected in (
+                (h.expm_shifted(t * A), expm(t * A)),
+                (NHeat_H(A).get_K(t), expm(-t * h.get_normalized_L(A))),
+                (HeatPR_H(A).get_K(t), expm(-t * (np.eye(60) - h.get_P(A)))),
+                (h.expm_shifted(t * (d.max() * np.eye(60) - L), t * d.max()), expm(-t * L)),
+                (h.expm_shifted(-t * A), expm(-t * A)),
+            ):
+                np.testing.assert_allclose(K / np.abs(expected).max(), expected / np.abs(expected).max(), atol=1e-11)
 
     def test_fe_keeps_numpy_settings(self):
         before = np.geterr()
