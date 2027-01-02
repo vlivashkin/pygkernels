@@ -15,6 +15,7 @@ class Kernel(ABC):
     def __init__(self, A: np.ndarray, **parent_params):
         assert not (self._parent_distance_class and self._parent_kernel_class)
         assert not parent_params or self._parent_distance_class or self._parent_kernel_class
+        A = h.get_dense(A)
         if self._parent_distance_class:
             self._parent_kernel = None
             self._parent_distance = self._parent_distance_class(A, **parent_params)
@@ -156,9 +157,9 @@ class NHeat_H(Kernel):
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
-        self.nL = h.get_normalized_L(A)
-        d = np.sum(A, axis=0)
-        self.nA = A / np.sqrt(np.outer(d, d))
+        self.nL = h.get_normalized_L(self.A)
+        d = np.sum(self.A, axis=0)
+        self.nA = self.A / np.sqrt(np.outer(d, d))
 
     def get_K(self, t):
         """
@@ -187,7 +188,7 @@ class CCT_H(Kernel):
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
-        self.K_CCT = self.H_CCT(A)
+        self.K_CCT = self.H_CCT(self.A)
 
     def H_CCT(self, A: np.ndarray):
         """
@@ -231,7 +232,7 @@ class PPR_H(Kernel):
     def __init__(self, A: np.ndarray):
         super().__init__(A)
         self.I = np.eye(A.shape[0])
-        self.P = h.get_P(A)
+        self.P = h.get_P(self.A)
 
     def get_K(self, alpha):
         """
@@ -245,7 +246,7 @@ class ModifPPR_H(Kernel):
 
     def __init__(self, A: np.ndarray):
         super().__init__(A)
-        self.D = h.get_D(A)
+        self.D = h.get_D(self.A)
 
     def get_K(self, alpha):
         """
@@ -260,7 +261,7 @@ class HeatPR_H(Kernel):
     def __init__(self, A: np.ndarray):
         super().__init__(A)
         self.I = np.eye(A.shape[0])
-        self.P = h.get_P(A)
+        self.P = h.get_P(self.A)
 
     def get_K(self, t):
         """

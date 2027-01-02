@@ -1,11 +1,17 @@
 import numpy as np
 from scipy.linalg import expm
+from scipy.sparse import issparse
 from sklearn.utils import deprecated
 
 
 @deprecated()
 def normalize(dm):
     return dm / dm.std() if dm.std() != 0 else dm
+
+
+def get_dense(A):
+    A = A.toarray() if issparse(A) else np.asarray(A)
+    return A.astype(np.float64) if A.dtype.kind in "ub" else A
 
 
 def get_D(A):
@@ -44,9 +50,6 @@ def get_P(A):
 
 
 def expm_shifted(M, shift=0.0):
-    """
-    exp(M - shift * I)
-    """
     size = M.shape[0]
     norm = np.max(np.sum(np.abs(M), axis=1))
     if np.any(M < 0) or not np.isfinite(norm):

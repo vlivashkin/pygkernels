@@ -13,6 +13,7 @@ class Distance(ABC):
     _parent_kernel_class = None
 
     def __init__(self, A):
+        A = h.get_dense(A)
         if self._parent_kernel_class:
             self._parent_kernel = self._parent_kernel_class(A)
             self._default_scaler = self._parent_kernel._default_scaler
@@ -73,11 +74,11 @@ class RSP_vanilla_like(Distance, ABC):
         """
         super().__init__(A)
 
-        self.size = A.shape[0]
+        self.size = self.A.shape[0]
         self.e = np.ones((self.size, 1))
         self.I = np.eye(self.size)
-        self.Pref = h.get_P(A)
-        self.C = shortest_path(A, directed=False)
+        self.Pref = h.get_P(self.A)
+        self.C = shortest_path(self.A, directed=False)
 
     def WZ(self, beta):
         W = self.Pref * np.exp(-beta * self.C)
@@ -143,7 +144,7 @@ class _RSP_like(Distance, ABC):
         # can't explain why beta being floating-point is related to the
         # problem. Anyway, this also converts in case it was a matrix, or
         # was sparse.
-        A = np.array(A, dtype=float)
+        A = np.array(self.A, dtype=float)
 
         A[A < eps] = 0.0
         self.n, m = A.shape
@@ -154,7 +155,7 @@ class _RSP_like(Distance, ABC):
         self.C[A >= eps] = 1.0 / A[A >= eps]
         self.C[A < eps] = max
         if C is not None:
-            C = np.array(C, dtype=float)
+            C = np.array(h.get_dense(C), dtype=float)
             if C.shape != A.shape or np.any(C[A >= eps] <= 0):
                 raise ValueError("Costs must have the shape of A and be positive on its edges")
             self.C[A >= eps] = C[A >= eps]
