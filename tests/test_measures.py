@@ -70,6 +70,12 @@ class TestMeasures(unittest.TestCase):
         K = logKatz_H(Samples.big_chain).get_K(t)
         np.testing.assert_allclose(K[0], np.arange(100) * np.log(t), atol=1e-3)
 
+    def test_logarithm_keeps_the_kernel(self):
+        kernel = CT_H(Samples.diploma_matrix)
+        before = kernel.get_K().copy()
+        kernel.get_logK(None)
+        np.testing.assert_array_equal(kernel.get_K(), before)
+
     def test_exponentials_of_far_nodes(self):
         """On a chain exp(tA) between nodes at distance k is t^k / k! for small t"""
         t, k = 1e-2, np.arange(60)
