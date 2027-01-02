@@ -13,6 +13,7 @@ class Distance(ABC):
     _parent_kernel_class = None
 
     def __init__(self, A):
+        A, self.nodes = h.read_graph(A)
         A = h.get_dense(A)
         if self._parent_kernel_class:
             self._parent_kernel = self._parent_kernel_class(A)
