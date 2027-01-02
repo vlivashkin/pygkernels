@@ -3,6 +3,7 @@ from itertools import combinations
 
 import numpy as np
 from scipy.linalg import expm
+from scipy.sparse import coo_array, csr_array, csr_matrix
 from scipy.sparse.csgraph import shortest_path
 
 import pygkernels.measure.shortcuts as h
@@ -11,7 +12,7 @@ from pygkernels.cluster import KKMeans
 from pygkernels.cluster.kward import KWard
 from pygkernels.measure import Abs_H, Comm_H, CT_H, DF_H, FE_D, Heat_H, distances, kernels
 from pygkernels.measure import Abs_D, For_D, For_H, logAbs_D, logComm_H, logFor_D, logKatz_H
-from pygkernels.measure import logHeat_H, NHeat_H
+from pygkernels.measure import logHeat_H, NHeat_H, SP_D, CT_D
 from pygkernels.measure import combine_kernels, FE_K, RSP_D, HeatPR_H, ModifPPR_H, logNHeat_D, logNHeat_H, logPPR_D, logPPR_H
 
 
@@ -24,6 +25,24 @@ class TestMeasures(unittest.TestCase):
     def test_integer_matrix(self):
         A = np.ones((4, 4), dtype=int) - np.eye(4, dtype=int)
         np.testing.assert_allclose(CT_H(A).get_K(), np.eye(4) / 4 - 1 / 16, atol=1e-12)
+
+    def test_kinds_of_matrices(self):
+        A = (Samples.diploma_matrix != 0).astype(float)
+        kinds = [csr_matrix(A), csr_array(A), coo_array(A), np.matrix(A), A.astype(bool), A.astype(np.uint8), A.astype(int)]
+        for measure_class in kernels + distances + [SP_D, CT_D, CT_H, Abs_H]:
+            measure = measure_class(A)
+            param = measure.scaler.scale(0.4)
+            expected = measure.get_D(param) if measure_class in distances + [SP_D, CT_D] else measure.get_K(param)
+            for kind in kinds:
+                other = measure_class(kind)
+                result = other.get_D(param) if measure_class in distances + [SP_D, CT_D] else other.get_K(param)
+                self.assertIs(type(result), np.ndarray)
+                np.testing.assert_allclose(result, expected, rtol=1e-9, atol=1e-12)
+
+    def test_sparse_costs(self):
+        A = Samples.diploma_matrix
+        C = np.where(A != 0, 2.0, 0.0)
+        np.testing.assert_allclose(RSP_D(A, C=csr_array(C)).get_D(0.5), RSP_D(A, C=C).get_D(0.5))
 
     def test_commute_time_of_a_path(self):
         """The resistance of a path is the sum of 1 / weight, also if the weights are very different or float32"""
@@ -71,7 +90,6 @@ class TestMeasures(unittest.TestCase):
         np.testing.assert_allclose(K[0], np.arange(100) * np.log(t), atol=1e-3)
 
     def test_exponentials_of_far_nodes(self):
-        """On a chain exp(tA) between nodes at distance k is t^k / k! for small t"""
         t, k = 1e-2, np.arange(60)
         expected = k * np.log(t) - np.cumsum(np.log(np.maximum(k, 1)))
         d = np.sum(Samples.big_chain, axis=0)
