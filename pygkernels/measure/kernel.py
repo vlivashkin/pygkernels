@@ -123,7 +123,7 @@ class Katz_H(Kernel):
 
     def _get_walk(self, t):
         rho = self.scaler.rho
-        w.check_param(t * rho, 1)
+        w.check_param(t * rho, 1 - 1e-9)
         return w.Walk(self._graph / rho, **w.geometric(t * rho))
 
 

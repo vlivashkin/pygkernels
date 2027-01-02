@@ -1,5 +1,6 @@
 import unittest
 import warnings
+from unittest import mock
 
 import networkx as nx
 import numpy as np
@@ -7,7 +8,7 @@ from scipy.sparse import csr_matrix
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Samples, StochasticBlockModel
-from pygkernels.measure import kernels, Abs_H, Comm_H, Heat_H, HeatPR_H, Katz_H, logPPR_H, ModifPPR_H, PPR_H
+from pygkernels.measure import kernels, Abs_H, Comm_H, For_H, Heat_H, HeatPR_H, Katz_H, logPPR_H, ModifPPR_H, PPR_H
 
 
 class TestRows(unittest.TestCase):
@@ -78,9 +79,16 @@ class TestRows(unittest.TestCase):
             (ModifPPR_H, A, -0.5),
             (PPR_H, A, 1),
             (Katz_H, A, 1 / rho),
+            (Katz_H, A, (1 - 1e-15) / rho),
         ):
             with self.assertRaises(ValueError):
                 kernel_class(graph).get_rows(param, [0])
+
+    def test_too_many_steps(self):
+        with mock.patch("pygkernels.measure.walk.MAX_STEPS", 1000):
+            for kernel_class, param in ((ModifPPR_H, 1 - 1e-12), (For_H, 1e12)):
+                with self.assertRaises(ValueError):
+                    kernel_class(Samples.big_chain).get_rows(param, [0])
 
     def test_walk_without_order(self):
         kernel = HeatPR_H(self.graphs["sbm"])

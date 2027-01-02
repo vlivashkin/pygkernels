@@ -7,6 +7,7 @@ negative. So nothing is subtracted, and a small entry is as precise as a large o
 The sum ends by one of two rules, both hold for every entry:
 - the last term is at most rtol / (k + 1) of the sum. For log-concave weights the rest is at most rtol of the entry;
 - M takes averages (its rows add up to 1). Then the rest is between rest(k) * min and rest(k) * max of M^k.
+Near the end of the range of a parameter the sum is endless in practice, and MAX_STEPS turns it into an error.
 """
 
 import warnings
@@ -16,6 +17,8 @@ from typing import Callable, Optional
 import numpy as np
 from scipy.sparse import csr_array
 from scipy.stats import poisson
+
+MAX_STEPS = 1000000
 
 
 @dataclass
@@ -64,6 +67,8 @@ def _sum_of_walks(walk, nodes, rtol):
     k = 0
     while k != walk.last:
         k += 1
+        if k > MAX_STEPS:
+            raise ValueError(f"No result after {MAX_STEPS} steps, the parameter is too near the end of its range")
         X = walk.M @ X
         term = walk.weight(k) * X
         S += term
