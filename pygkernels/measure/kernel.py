@@ -46,12 +46,30 @@ class Kernel(ABC):
     def _get_walk(self, param):
         return None
 
-    def get_rows(self, param, nodes, rtol=1e-8, n_jobs=1):
+    def _iter_rows(self, param, nodes, rtol, n_jobs):
         kernel, log = (self._parent_kernel, True) if self._parent_kernel else (self, False)
-        nodes, walk = h.find_nodes(self.nodes, nodes), kernel._get_walk(param)
+        walk = kernel._get_walk(param)
         if walk is None:
-            return self.get_K(param)[nodes]
+            return [(slice(None), self.get_K(param)[nodes])]
         return w.rows(walk, nodes, rtol, log, n_jobs)
+
+    def get_rows(self, param, nodes, rtol=1e-8, n_jobs=1):
+        nodes = h.find_nodes(self.nodes, nodes)
+        result = np.empty((len(nodes), len(self.nodes)))
+        for part, K in self._iter_rows(param, nodes, rtol, n_jobs):
+            result[part] = K
+        return result
+
+    def nearest(self, param, nodes, k=10, rtol=1e-8, n_jobs=1):
+        nodes = h.find_nodes(self.nodes, nodes)
+        k = min(k, len(self.nodes) - 1)
+        found, values = np.empty((len(nodes), k), dtype=int), np.empty((len(nodes), k))
+        for part, K in self._iter_rows(param, nodes, rtol, n_jobs):
+            for i, row in enumerate(K, part.start or 0):
+                found[i] = h.largest(row, k, nodes[i])
+                values[i] = row[found[i]]
+        names = found if isinstance(self.nodes, range) else [[self.nodes[i] for i in row] for row in found]
+        return names, values
 
     def get_K(self, param):
         if self._parent_distance:  # use D -> K transform

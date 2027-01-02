@@ -37,6 +37,13 @@ class TestNetworkx(unittest.TestCase):
             ):
                 np.testing.assert_allclose(kernel.get_rows(0.5, nodes), K[list(expected)], rtol=1e-7)
 
+    def test_nearest_by_names(self):
+        kernel = ModifPPR_H(self.G)
+        nodes, values = kernel.nearest(0.5, ["member 0", "member 33"], k=3)
+        found, expected = ModifPPR_H(self.A).nearest(0.5, [0, 33], k=3)
+        self.assertEqual(nodes, [[f"member {i}" for i in row] for row in found])
+        np.testing.assert_allclose(values, expected)
+
     def test_numbers_are_names_too(self):
         G = nx.Graph([(30, 20), (20, 10), (10, 0)])
         kernel = ModifPPR_H(G)

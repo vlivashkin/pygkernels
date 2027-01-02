@@ -38,6 +38,16 @@ def find_nodes(names, nodes):
     return np.array([index[name] for name in nodes], dtype=int)
 
 
+def largest(row, k, skip):
+    if k == 0:
+        return np.empty(0, dtype=int)
+    others = np.delete(row, skip)
+    bound = np.partition(others, len(others) - k)[len(others) - k]
+    found = np.flatnonzero(row >= bound)
+    found = found[found != skip]
+    return found[np.argsort(-row[found], kind="stable")[:k]]
+
+
 def get_D(A):
     """
     Degree matrix

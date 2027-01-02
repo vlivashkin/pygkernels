@@ -134,8 +134,10 @@ from pygkernels.measure import logPPR_H
 
 A = scipy.sparse.load_npz('graph.npz')
 K = logPPR_H(A).get_rows(0.85, nodes=[5, 17, 99])  # 3 rows, one column for each node of the graph
-nearest = K.argsort(axis=1)[:, :-21:-1]  # the node itself and the 19 nearest to it
+nodes, values = logPPR_H(A).nearest(0.85, nodes=[5, 17, 99], k=20)  # 20 other nodes with the largest values in each row
 ```
+`nearest` keeps only what it returns, so it can be asked about many nodes. A node that no path reaches has the value 0, or -inf in a logarithm.
+
 It works without the full matrix for Katz, Comm, DF, For, Abs, Heat, NHeat, PPR, ModifPPR, HeatPR and their logarithms, on undirected graphs. `rtol` is the relative error of every entry, also of the smallest: 1e-8 by default. `n_jobs` is the number of threads, the numbers do not depend on it. The number of steps grows when PPR has α near 1 and when Heat meets a node with many edges. For Comm, Heat and DF with a large parameter `get_K` of some measures leaves out a part which does not change the distances; `get_rows` keeps it.
 
 #### Extra data about the nodes:
