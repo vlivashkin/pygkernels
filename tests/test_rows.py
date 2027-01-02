@@ -40,6 +40,18 @@ class TestRows(unittest.TestCase):
                     with self.subTest(graph=graph, kernel=kernel_class.__name__, x=x):
                         self.same(sparse.get_rows(param, nodes), dense.get_K(param)[nodes])
 
+    def test_threads_give_the_same_numbers(self):
+        for graph, A in self.graphs.items():
+            for kernel_class in (Katz_H, Heat_H, logPPR_H, ModifPPR_H):
+                kernel = kernel_class(csr_matrix(A))
+                param = kernel.scaler.scale(0.6)
+                expected = kernel.get_rows(param, slice(None))
+                for n_jobs, edges in ((2, 100), (3, 7), (-1, 1), (2, 100000)):
+                    with self.subTest(graph=graph, kernel=kernel_class.__name__, n_jobs=n_jobs, edges=edges):
+                        with mock.patch("pygkernels.measure.walk.EDGES_IN_PART", edges):
+                            rows = kernel.get_rows(param, slice(None), n_jobs=n_jobs)
+                        np.testing.assert_array_equal(rows, expected)
+
     def test_long_walks_have_the_same_distances(self):
         for A in (self.graphs["sbm"], self.graphs["weights"]):
             kernel = Heat_H(A)

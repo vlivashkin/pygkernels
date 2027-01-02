@@ -46,12 +46,12 @@ class Kernel(ABC):
     def _get_walk(self, param):
         return None
 
-    def get_rows(self, param, nodes, rtol=1e-8):
+    def get_rows(self, param, nodes, rtol=1e-8, n_jobs=1):
         kernel, log = (self._parent_kernel, True) if self._parent_kernel else (self, False)
         walk = kernel._get_walk(param)
         if walk is None:
             return self.get_K(param)[np.atleast_1d(nodes)]
-        return w.rows(walk, nodes, rtol, log)
+        return w.rows(walk, nodes, rtol, log, n_jobs)
 
     def get_K(self, param):
         if self._parent_distance:  # use D -> K transform
