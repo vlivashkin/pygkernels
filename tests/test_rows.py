@@ -1,5 +1,6 @@
 import unittest
 import warnings
+from functools import partial
 from unittest import mock
 
 import networkx as nx
@@ -8,7 +9,21 @@ from scipy.sparse import csr_matrix
 
 import pygkernels.measure.shortcuts as h
 from pygkernels.data import Samples, StochasticBlockModel
-from pygkernels.measure import kernels, Abs_H, Comm_H, For_H, Heat_H, HeatPR_H, Katz_H, logPPR_H, ModifPPR_H, PPR_H
+from pygkernels.measure import (
+    kernels,
+    Abs_H,
+    Comm_H,
+    CT_H,
+    For_H,
+    Heat_H,
+    HeatPR_H,
+    Katz_H,
+    logPPR_H,
+    ModifPPR_H,
+    PPR_H,
+    SCT_H,
+)
+from pygkernels.measure.walk import rows
 
 
 class TestRows(unittest.TestCase):
@@ -51,6 +66,29 @@ class TestRows(unittest.TestCase):
                         with mock.patch("pygkernels.measure.walk.EDGES_IN_PART", edges):
                             rows = kernel.get_rows(param, slice(None), n_jobs=n_jobs)
                         np.testing.assert_array_equal(rows, expected)
+
+    def test_nearest(self):
+        for graph, A in self.graphs.items():
+            for kernel_class in (Katz_H, logPPR_H, ModifPPR_H, CT_H, SCT_H):
+                kernel = kernel_class(csr_matrix(A))
+                param = kernel.scaler.scale(0.3)
+                self.assertEqual([x.shape for x in kernel.nearest(param, [], 5)], [(0, 5), (0, 5)])
+                for k in (0, 1, 7, 1000):
+                    with self.subTest(graph=graph, kernel=kernel_class.__name__, k=k):
+                        with mock.patch("pygkernels.measure.walk.rows", partial(rows, block=3 * len(A))):
+                            K = kernel.get_rows(param, slice(None))
+                            nodes, values = kernel.nearest(param, slice(None), k)
+                        self.assertEqual(nodes.shape, (len(A), min(k, len(A) - 1)))
+                        for i, row in enumerate(K):
+                            others = [j for j in np.argsort(-row, kind="stable") if j != i]
+                            self.assertEqual(nodes[i].tolist(), others[:k])
+                            np.testing.assert_array_equal(values[i], row[others[:k]])
+
+    def test_blocks_give_the_same_rows(self):
+        kernel = logPPR_H(self.graphs["weights"])
+        K = kernel.get_rows(0.5, slice(None))
+        with mock.patch("pygkernels.measure.walk.rows", partial(rows, block=7 * 60)):
+            np.testing.assert_allclose(kernel.get_rows(0.5, slice(None)), K, rtol=1e-7)
 
     def test_long_walks_have_the_same_distances(self):
         for A in (self.graphs["sbm"], self.graphs["weights"]):

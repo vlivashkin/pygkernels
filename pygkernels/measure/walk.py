@@ -117,28 +117,22 @@ def _sum_of_walks(walk, nodes, rtol, parts, run):
 
 def rows(walk, nodes, rtol=1e-8, log=False, n_jobs=1, block=5e7):
     n_jobs = effective_n_jobs(n_jobs)
-    if n_jobs == 1:
-        return _rows(walk, nodes, rtol, log, block, _split(walk.M, 1), map)
-    parts = min(4 * n_jobs, walk.M.nnz // EDGES_IN_PART + 1)
-    with ThreadPoolExecutor(n_jobs) as pool:
-        return _rows(walk, nodes, rtol, log, block, _split(walk.M, parts), pool.map)
-
-
-def _rows(walk, nodes, rtol, log, block, parts, run):
     size = max(1, int(block // walk.M.shape[0]))
-    result = np.empty((len(nodes), walk.M.shape[0]))
-    for start in range(0, len(nodes), size):
-        part = nodes[start : start + size]
-        K = _sum_of_walks(walk, part, rtol, parts, run).T
-        left = None if walk.left is None else walk.left[part][:, None]
-        if log:
-            with np.errstate(divide="ignore"):
-                K = np.log(K) + walk.log_factor
-                K = K if left is None else K + np.log(left)
-                K = K if walk.right is None else K + np.log(walk.right)
-        else:
-            K = K * np.exp(walk.log_factor)
-            K = K if left is None else K * left
-            K = K if walk.right is None else K * walk.right
-        result[start : start + size] = K
-    return result
+    with ThreadPoolExecutor(n_jobs) as pool:
+        parts = _split(walk.M, 1 if n_jobs == 1 else min(4 * n_jobs, walk.M.nnz // EDGES_IN_PART + 1))
+        run = map if n_jobs == 1 else pool.map
+        for start in range(0, len(nodes), size):
+            part = slice(start, start + size)
+            yield part, _scale(walk, nodes[part], _sum_of_walks(walk, nodes[part], rtol, parts, run).T, log)
+
+
+def _scale(walk, nodes, K, log):
+    left = None if walk.left is None else walk.left[nodes][:, None]
+    if log:
+        with np.errstate(divide="ignore"):
+            K = np.log(K) + walk.log_factor
+            K = K if left is None else K + np.log(left)
+            return K if walk.right is None else K + np.log(walk.right)
+    K = K * np.exp(walk.log_factor)
+    K = K if left is None else K * left
+    return K if walk.right is None else K * walk.right
